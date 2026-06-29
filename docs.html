@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ShiftGraph — Documentation</title>
+<link rel="icon" type="image/png" href="public/logo.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Variables ── */
+:root {
+  --bg: #0a0e1a;
+  --surface: #111827;
+  --surface2: #1e293b;
+  --border: #1e293b;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --text3: #64748b;
+  --accent: #6366f1;
+  --accent2: #818cf8;
+  --green: #22c55e;
+  --amber: #f59e0b;
+  --rose: #ef4444;
+  --cyan: #06b6d4;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.7;
+  overflow-x: hidden;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 3px; }
+
+/* ── Navigation ── */
+nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: rgba(10, 14, 26, 0.85);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 2rem;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: box-shadow 0.3s;
+}
+nav.scrolled { box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4); }
+.nav-brand { display: flex; align-items: center; gap: 0.75rem; font-weight: 800; font-size: 1.1rem; }
+.nav-brand img { width: 32px; height: 32px; border-radius: 8px; }
+.nav-links { display: flex; gap: 1.5rem; }
+.nav-links a {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.4rem 0;
+  position: relative;
+  text-decoration: none;
+}
+.nav-links a::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.nav-links a:hover::after,
+.nav-links a.active::after { width: 100%; }
+.nav-links a:hover,
+.nav-links a.active { color: #fff; }
+
+/* ── Hero ── */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8rem 2rem 4rem;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.12), transparent 70%);
+  top: -100px;
+  pointer-events: none;
+}
+.hero::after {
+  content: '';
+  position: absolute;
+  width: 500px;
+  height: 500px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(6, 182, 212, 0.08), transparent 70%);
+  bottom: -150px;
+  right: -100px;
+  pointer-events: none;
+}
+.hero-logo {
+  width: 120px;
+  height: 120px;
+  border-radius: 24px;
+  box-shadow: 0 0 60px rgba(99, 102, 241, 0.3);
+  margin-bottom: 2rem;
+  animation: float 6s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12px); }
+}
+.hero h1 {
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  background: linear-gradient(135deg, #fff 30%, var(--accent2) 70%);
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 1rem;
+}
+.hero p {
+  font-size: 1.15rem;
+  color: var(--text2);
+  max-width: 600px;
+  margin-bottom: 2rem;
+}
+.hero-badges {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.badge {
+  padding: 0.35rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border: 1px solid var(--surface2);
+  color: var(--text2);
+  background: var(--surface);
+}
+.badge.accent {
+  border-color: var(--accent);
+  color: var(--accent2);
+  background: rgba(99, 102, 241, 0.15);
+}
+
+/* ── Section ── */
+section {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 6rem 2rem;
+}
+.section-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.section-label::before {
+  content: '';
+  width: 24px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 1px;
+}
+section h2 {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 1rem;
+}
+section > p {
+  color: var(--text2);
+  font-size: 1rem;
+  max-width: 720px;
+  margin-bottom: 2.5rem;
+}
+
+/* ── Cards ── */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1.25rem;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.75rem;
+  transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+}
+.card:hover {
+  transform: translateY(-4px);
+  border-color: var(--accent);
+  box-shadow: 0 8px 40px rgba(99, 102, 241, 0.1);
+}
+.card-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1rem;
+  font-size: 1.3rem;
+}
+.card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 0.4rem; }
+.card p { font-size: 0.85rem; color: var(--text2); line-height: 1.6; }
+
+/* ── Table ── */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin: 1.5rem 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+th {
+  background: var(--surface);
+  font-weight: 700;
+  text-align: left;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text2);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(99, 102, 241, 0.1); }
+code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8em;
+  background: var(--surface2);
+  padding: 0.15em 0.45em;
+  border-radius: 5px;
+  color: var(--accent2);
+}
+
+/* ── Code block ── */
+pre {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  overflow-x: auto;
+  font-size: 0.82rem;
+  line-height: 1.7;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--text2);
+  margin: 1.5rem 0;
+}
+pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* ── Flow diagram ── */
+.flow {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 2rem 0;
+}
+.flow-step {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.5rem;
+  text-align: center;
+  min-width: 140px;
+  transition: border-color 0.3s;
+}
+.flow-step:hover { border-color: var(--accent); }
+.flow-step .step-num {
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.flow-step .step-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin-top: 0.25rem;
+}
+.flow-step .step-desc {
+  font-size: 0.72rem;
+  color: var(--text3);
+  margin-top: 0.2rem;
+}
+.flow-arrow {
+  font-size: 1.2rem;
+  color: var(--accent);
+  padding: 0 0.5rem;
+  flex-shrink: 0;
+}
+
+/* ── Tabs ── */
+.tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 2px solid var(--border);
+  margin-bottom: 1.5rem;
+}
+.tab-btn {
+  padding: 0.6rem 1.25rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text3);
+  background: none;
+  border: none;
+  cursor: pointer;
+  position: relative;
+  font-family: inherit;
+  transition: color 0.2s;
+}
+.tab-btn:hover,
+.tab-btn.active { color: #fff; }
+.tab-btn.active::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 1px;
+}
+.tab-content { display: none; }
+.tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── Status badges ── */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; }
+.status.legacy { background: rgba(239, 68, 68, 0.1); color: var(--rose); border: 1px solid rgba(239, 68, 68, 0.2); }
+.status.legacy::before { background: var(--rose); }
+.status.progress { background: rgba(245, 158, 11, 0.1); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.2); }
+.status.progress::before { background: var(--amber); }
+.status.modern { background: rgba(34, 197, 94, 0.1); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.2); }
+.status.modern::before { background: var(--green); }
+
+/* ── File tree ── */
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  color: var(--text2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem;
+  line-height: 2;
+  white-space: pre;
+  overflow-x: auto;
+}
+.file-tree .dir { color: var(--accent2); font-weight: 700; }
+.file-tree .comment { color: var(--text3); }
+
+/* ── Animated reveal ── */
+.reveal {
+  opacity: 0;
+  transform: translateY(30px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.reveal.visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* ── Stat row ── */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+  margin: 2rem 0;
+}
+.stat {
+  text-align: center;
+  padding: 1.5rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.stat-val {
+  font-size: 2rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--accent), var(--cyan));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.stat-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 0.25rem;
+}
+
+/* ── Footer ── */
+footer {
+  text-align: center;
+  padding: 4rem 2rem;
+  border-top: 1px solid var(--border);
+  color: var(--text3);
+  font-size: 0.8rem;
+}
+footer a { color: var(--accent2); }
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  .nav-links { display: none; }
+  .flow { flex-direction: column; }
+  .flow-arrow { transform: rotate(90deg); }
+  section { padding: 4rem 1.25rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ NAVIGATION ═══════════════ -->
+<nav id="mainNav">
+  <div class="nav-brand">
+    <img src="public/logo.png" alt="ShiftGraph" />
+    <span>ShiftGraph</span>
+  </div>
+  <div class="nav-links">
+    <a href="#overview">Overview</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#how-it-works">How It Works</a>
+    <a href="#features">Features</a>
+    <a href="#api">API</a>
+    <a href="#tech">Tech</a>
+  </div>
+</nav>
+
+<!-- ═══════════════ HERO ═══════════════ -->
+<section class="hero">
+  <img src="public/logo.png" alt="ShiftGraph Logo" class="hero-logo" />
+  <h1>ShiftGraph</h1>
+  <p>Legacy Codebase Migration Tracker — scan, analyze, refactor, and track your modernization journey with AI-powered suggestions.</p>
+  <div class="hero-badges">
+    <span class="badge accent">Tauri 2</span>
+    <span class="badge accent">React 19</span>
+    <span class="badge accent">Rust Backend</span>
+    <span class="badge">TypeScript</span>
+    <span class="badge">Tailwind CSS 4</span>
+    <span class="badge">Vite 7</span>
+    <span class="badge">AI Powered</span>
+  </div>
+</section>
+
+<!-- ═══════════════ OVERVIEW ═══════════════ -->
+<section id="overview">
+  <div class="section-label">Overview</div>
+  <h2>What is ShiftGraph?</h2>
+  <p>ShiftGraph is a desktop application that helps engineering teams migrate legacy codebases to modern frameworks. It scans your project, applies configurable regex-based rules, builds an interactive dependency graph, and uses AI to suggest refactoring changes.</p>
+
+  <div class="stat-row reveal">
+    <div class="stat"><div class="stat-val" data-count="6">0</div><div class="stat-label">Tauri Commands</div></div>
+    <div class="stat"><div class="stat-val" data-count="4">0</div><div class="stat-label">Built-in Rules</div></div>
+    <div class="stat"><div class="stat-val" data-count="2">0</div><div class="stat-label">AI Providers</div></div>
+    <div class="stat"><div class="stat-val" data-count="10">0</div><div class="stat-label">Frontend Views</div></div>
+  </div>
+</section>
+
+<!-- ═══════════════ ARCHITECTURE ═══════════════ -->
+<section id="architecture">
+  <div class="section-label">Architecture</div>
+  <h2>Project Structure</h2>
+  <p>ShiftGraph follows a clean separation between the Rust backend (scanning, AI, file I/O) and the React frontend (UI, state, visualization).</p>
+
+  <div class="file-tree reveal"><span class="dir">ShiftGraph/</span>
+  <span class="dir">src/</span>                           <span class="comment"># Frontend (React/TS)</span>
+    main.tsx                     <span class="comment"># Entry point</span>
+    App.tsx                      <span class="comment"># Root layout + view router</span>
+    <span class="dir">contexts/</span>
+      MigrationContext.tsx        <span class="comment"># Global state provider</span>
+    <span class="dir">components/</span>
+      Sidebar.tsx                <span class="comment"># Nav sidebar + workspace status</span>
+      WorkspacesView.tsx         <span class="comment"># Workspace picker</span>
+      DashboardView.tsx          <span class="comment"># Migration metrics + progress gauge</span>
+      FileExplorerView.tsx       <span class="comment"># Tree view + code preview + violations</span>
+      DependencyGraphView.tsx    <span class="comment"># Interactive SVG force-directed graph</span>
+      RefactorSuggestionPanel.tsx <span class="comment"># AI refactor request/display/apply</span>
+      ReportsView.tsx            <span class="comment"># Export markdown report + git history</span>
+      SettingsView.tsx           <span class="comment"># Rules config + AI provider + theme</span>
+      CommandPalette.tsx         <span class="comment"># Ctrl+K global search/navigate</span>
+    <span class="dir">utils/</span>
+      graphLayout.ts             <span class="comment"># Fruchterman-Reingold layout engine</span>
+      lineDiff.ts                <span class="comment"># LCS-based line diff</span>
+
+  <span class="dir">src-tauri/</span>                    <span class="comment"># Backend (Rust/Tauri)</span>
+    <span class="dir">src/</span>
+      main.rs                    <span class="comment"># Windows subsystem entry</span>
+      lib.rs                     <span class="comment"># Core: scan, deps, git, file I/O</span>
+      ai_refactor.rs             <span class="comment"># AI refactor engine</span>
+    Cargo.toml
+    tauri.conf.json
+
+  <span class="dir">sample-legacy-project/</span>        <span class="comment"># Demo project for testing</span>
+</div>
+</section>
+
+<!-- ═══════════════ HOW IT WORKS ═══════════════ -->
+<section id="how-it-works">
+  <div class="section-label">How It Works</div>
+  <h2>Migration Pipeline</h2>
+  <p>From workspace selection to AI-powered refactoring, here's the complete flow.</p>
+
+  <div class="flow reveal">
+    <div class="flow-step">
+      <div class="step-num">Step 1</div>
+      <div class="step-title">Select Workspace</div>
+      <div class="step-desc">Pick a local project folder</div>
+    </div>
+    <div class="flow-arrow">&#10132;</div>
+    <div class="flow-step">
+      <div class="step-num">Step 2</div>
+      <div class="step-title">Scan Files</div>
+      <div class="step-desc">Parallel walk + regex matching</div>
+    </div>
+    <div class="flow-arrow">&#10132;</div>
+    <div class="flow-step">
+      <div class="step-num">Step 3</div>
+      <div class="step-title">Classify</div>
+      <div class="step-desc">Legacy / In-Progress / Modern</div>
+    </div>
+    <div class="flow-arrow">&#10132;</div>
+    <div class="flow-step">
+      <div class="step-num">Step 4</div>
+      <div class="step-title">Build Graph</div>
+      <div class="step-desc">Dependency resolution + priority</div>
+    </div>
+    <div class="flow-arrow">&#10132;</div>
+    <div class="flow-step">
+      <div class="step-num">Step 5</div>
+      <div class="step-title">AI Refactor</div>
+      <div class="step-desc">LLM-powered suggestions</div>
+    </div>
+  </div>
+
+  <div class="card-grid" style="margin-top:3rem">
+    <div class="card reveal">
+      <div class="card-icon" style="background:rgba(99,102,241,.12);color:var(--accent2)">&#128269;</div>
+      <h3>Parallel Scanning Engine</h3>
+      <p>Uses Rust's <code>ignore::WalkBuilder</code> for parallel directory traversal. Respects <code>.gitignore</code>, reads files up to 1 MB, and compiles regexes once via <code>Arc</code> for thread-safe sharing across workers.</p>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon" style="background:rgba(34,197,94,.12);color:var(--green)">&#128200;</div>
+      <h3>Dependency Graph</h3>
+      <p>Resolves relative imports across scanned files to build incoming/outgoing dependency maps. Priority score = <code>outgoing - incoming</code>. Files exporting more than they import are better refactoring targets.</p>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon" style="background:rgba(6,182,212,.12);color:var(--cyan)">&#129302;</div>
+      <h3>AI Refactor Engine</h3>
+      <p>Sends file snippet + rule context + AST summary to LLM. Supports Anthropic Claude and OpenAI-compatible endpoints (NVIDIA NIM, vLLM, Ollama). Returns diff-ready suggestions with one-click apply.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ FEATURES ═══════════════ -->
+<section id="features">
+  <div class="section-label">Features</div>
+  <h2>What ShiftGraph Does</h2>
+  <p>Six interconnected views that give you full visibility into your migration progress.</p>
+
+  <div class="tabs" id="featureTabs">
+    <button class="tab-btn active" data-tab="tab-workspaces">Workspaces</button>
+    <button class="tab-btn" data-tab="tab-dashboard">Dashboard</button>
+    <button class="tab-btn" data-tab="tab-explorer">File Explorer</button>
+    <button class="tab-btn" data-tab="tab-graph">Dependency Graph</button>
+    <button class="tab-btn" data-tab="tab-reports">Reports</button>
+    <button class="tab-btn" data-tab="tab-settings">Settings</button>
+  </div>
+
+  <div id="tab-workspaces" class="tab-content active">
+    <div class="card">
+      <h3>Workspace Selection</h3>
+      <p>Pick a local project folder via the native OS file dialog, or paste a path manually. ShiftGraph reads the directory, respects <code>.gitignore</code>, and begins scanning immediately. The sidebar shows the active workspace with a live scanning indicator.</p>
+    </div>
+    <pre><code>// Dialog selection (Tauri)
+const selected = await open({ directory: true, multiple: false });
+
+// Manual path fallback
+scanWorkspace("C:/Users/dev/projects/my-app");</code></pre>
+  </div>
+
+  <div id="tab-dashboard" class="tab-content">
+    <div class="card">
+      <h3>Dashboard Metrics</h3>
+      <p>Displays a circular progress gauge showing the modernization percentage. Breakdown cards show total files, codebase size, and a Legacy / In-Progress / Modern count with trend deltas from previous scans. A scan history timeline tracks progress over time.</p>
+    </div>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:1rem">
+      <span class="status legacy">Legacy</span>
+      <span class="status progress">In-Progress</span>
+      <span class="status modern">Modern</span>
+    </div>
+  </div>
+
+  <div id="tab-explorer" class="tab-content">
+    <div class="card">
+      <h3>File Explorer</h3>
+      <p>Two-pane layout: a searchable directory tree on the left with keyboard navigation (arrow keys + enter), and a code preview + violation panel on the right. Each file shows its incoming/outgoing dependency counts and status dot. The violations panel lists broken rules with their regex patterns, and includes the AI Refactor button for each violation.</p>
+    </div>
+    <pre><code>// Keyboard navigation
+ArrowDown / ArrowUp    → navigate tree
+ArrowRight / ArrowLeft → expand/collapse folders
+Enter / Space          → select file or toggle folder</code></pre>
+  </div>
+
+  <div id="tab-graph" class="tab-content">
+    <div class="card">
+      <h3>Interactive Dependency Graph</h3>
+      <p>Pan, zoom, and click nodes in an SVG force-directed graph. Nodes are color-coded by status. Hovering shows a tooltip with file details. Clicking selects a node and shows a detail panel. Double-clicking opens the file in the explorer. Filter by status or show isolated nodes. The layout uses Fruchterman-Reingold with 180 iterations.</p>
+    </div>
+    <pre><code>// graphLayout.ts — Force-directed engine
+REPULSION_STRENGTH = 8000   // k² in F-R formula
+SPRING_STRENGTH    = 0.04   // edge attraction
+DAMPING            = 0.82   // velocity decay
+ITERATIONS         = 180    // convergence steps</code></pre>
+  </div>
+
+  <div id="tab-reports" class="tab-content">
+    <div class="card">
+      <h3>Reports & Git History</h3>
+      <p>Export a Markdown migration report with summary stats, top refactoring targets, and all remaining non-modern files. View the git branch name and last 10 commits. A line chart shows migration velocity over time from saved scan history snapshots.</p>
+    </div>
+  </div>
+
+  <div id="tab-settings" class="tab-content">
+    <div class="card">
+      <h3>Settings & Configuration</h3>
+      <p>Toggle built-in migration rules on/off. Add custom rules with name, description, file extensions, and legacy/target regex patterns. Configure the AI refactoring engine: choose between Anthropic (Claude) and OpenAI-compatible (NVIDIA NIM, vLLM, Ollama) providers, set API keys, select models, and test connections. Switch between dark and light themes.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ MIGRATION RULES ═══════════════ -->
+<section id="rules">
+  <div class="section-label">Migration Rules</div>
+  <h2>Built-in Rules</h2>
+  <p>Four default rules ship with ShiftGraph. Add unlimited custom rules from Settings.</p>
+
+  <div class="table-wrap reveal">
+    <table>
+      <thead>
+        <tr><th>Rule ID</th><th>Name</th><th>Legacy Pattern</th><th>Target Pattern</th><th>Extensions</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>class-components</code></td>
+          <td>React Class Components</td>
+          <td><code>class \w+ extends (React\.)?Component</code></td>
+          <td><code>(const|function) \w+ (|:\s*(React\.)?FC)</code></td>
+          <td>.jsx .tsx .js .ts</td>
+        </tr>
+        <tr>
+          <td><code>react-dom-render</code></td>
+          <td>Legacy ReactDOM Render</td>
+          <td><code>ReactDOM\.render\(</code></td>
+          <td><code>createRoot\(</code></td>
+          <td>.js .ts .jsx .tsx</td>
+        </tr>
+        <tr>
+          <td><code>axios-http</code></td>
+          <td>Direct Axios Imports</td>
+          <td><code>import axios from ['"]axios['"]</code></td>
+          <td><code>import \w+ from ['"].*\/utils\/http['"]</code></td>
+          <td>.js .ts .jsx .tsx</td>
+        </tr>
+        <tr>
+          <td><code>inline-styles</code></td>
+          <td>CSS Inline Styles</td>
+          <td><code>style\s*=\s*\{\{\s*[a-zA-Z]+</code></td>
+          <td><code>className\s*=\s*['"]</code></td>
+          <td>.jsx .tsx</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ═══════════════ IPC API ═══════════════ -->
+<section id="api">
+  <div class="section-label">IPC API</div>
+  <h2>Tauri Commands</h2>
+  <p>The Rust backend exposes 11 commands to the frontend via Tauri's IPC bridge.</p>
+
+  <div class="table-wrap reveal">
+    <table>
+      <thead>
+        <tr><th>Command</th><th>Purpose</th><th>Returns</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>scan_project</code></td><td>Parallel directory walk, classify files, build dependency graph</td><td><code>ScanResult</code></td></tr>
+        <tr><td><code>read_file_content</code></td><td>Safe file read with path traversal protection</td><td><code>String</code></td></tr>
+        <tr><td><code>get_git_info</code></td><td>Branch name + last 10 commits</td><td><code>GitInfo</code></td></tr>
+        <tr><td><code>save_report_to_file</code></td><td>Write markdown report to disk</td><td><code>()</code></td></tr>
+        <tr><td><code>save_scan_history</code></td><td>Persist progress snapshots</td><td><code>()</code></td></tr>
+        <tr><td><code>load_scan_history</code></td><td>Load saved progress snapshots</td><td><code>Vec&lt;ProgressSnapshot&gt;</code></td></tr>
+        <tr><td><code>suggest_refactor</code></td><td>Call LLM API for refactor suggestion</td><td><code>RefactorSuggestion</code></td></tr>
+        <tr><td><code>apply_file_content</code></td><td>Write refactored content to file</td><td><code>()</code></td></tr>
+        <tr><td><code>save_ai_config</code></td><td>Persist AI provider settings</td><td><code>()</code></td></tr>
+        <tr><td><code>load_ai_config</code></td><td>Load AI provider settings</td><td><code>AiConfig</code></td></tr>
+        <tr><td><code>test_ai_connection</code></td><td>Ping the configured LLM endpoint</td><td><code>String</code></td></tr>
+        <tr><td><code>fetch_available_models</code></td><td>List models from OpenAI-compatible API</td><td><code>Vec&lt;String&gt;</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ═══════════════ TECH STACK ═══════════════ -->
+<section id="tech">
+  <div class="section-label">Tech Stack</div>
+  <h2>Technology Choices</h2>
+  <p>Every dependency chosen for a reason. No bloat.</p>
+
+  <div class="card-grid">
+    <div class="card reveal">
+      <div class="card-icon" style="background:rgba(245,158,11,.12);color:var(--amber)">&#128296;</div>
+      <h3>Tauri 2 (Rust)</h3>
+      <p>Native desktop shell with small binary size. Rust backend handles scanning, AI calls, git integration, and file I/O with memory safety guarantees.</p>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon" style="background:rgba(99,102,241,.12);color:var(--accent2)">&#9889;</div>
+      <h3>React 19 + TypeScript</h3>
+      <p>Component-based UI with strict typing. Single context provider for all state. No Redux, no Zustand — just React Context with <code>invoke()</code> calls to the backend.</p>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon" style="background:rgba(6,182,212,.12);color:var(--cyan)">&#127912;</div>
+      <h3>Tailwind CSS 4</h3>
+      <p>Utility-first styling via <code>@tailwindcss/vite</code> plugin. Dark/light theme support with CSS variable transitions. Glass morphism panels throughout.</p>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon" style="background:rgba(34,197,94,.12);color:var(--green)">&#128640;</div>
+      <h3>Vite 7</h3>
+      <p>Lightning-fast HMR during development. Fixed port 1420 for Tauri integration. Source maps and tree-shaking for production builds.</p>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon" style="background:rgba(239,68,68,.12);color:var(--rose)">&#129504;</div>
+      <h3>reqwest (Rust HTTP)</h3>
+      <p>Blocking HTTP client with rustls TLS for AI API calls. 35-second timeout. Handles Anthropic and OpenAI-compatible endpoints.</p>
+    </div>
+    <div class="card reveal">
+      <div class="card-icon" style="background:rgba(168,85,247,.12);color:#a855f7">&#128218;</div>
+      <h3>ignore crate (Rust)</h3>
+      <p>Blazing-fast parallel directory walker that respects <code>.gitignore</code>, <code>.ignore</code>, and <code>.rgignore</code>. Powers the scanning engine.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ SECURITY ═══════════════ -->
+<section id="security">
+  <div class="section-label">Security</div>
+  <h2>Security Considerations</h2>
+  <div class="card-grid">
+    <div class="card reveal">
+      <h3>&#128274; Path Traversal Protection</h3>
+      <p>All file I/O uses <code>canonicalize()</code> + <code>starts_with()</code> to prevent directory traversal. The <code>apply_file_content</code> command enforces the same check before writing.</p>
+    </div>
+    <div class="card reveal">
+      <h3>&#128273; File Size Limits</h3>
+      <p>Files are read up to 1 MB max to prevent OOM. Non-UTF-8 files are silently skipped. Binary files are excluded from scanning.</p>
+    </div>
+    <div class="card reveal">
+      <h3>&#128196; API Key Storage</h3>
+      <p>API keys are stored in the Tauri app-data directory as JSON (unencrypted at rest). CSP is disabled for development flexibility.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ QUICK START ═══════════════ -->
+<section id="quickstart">
+  <div class="section-label">Quick Start</div>
+  <h2>Get Running in 30 Seconds</h2>
+  <pre><code># Install dependencies
+npm install
+
+# Start development (frontend only, browser mock mode)
+npm run dev
+
+# Start with Tauri backend (requires Rust toolchain)
+npm run tauri dev
+
+# Production build
+npm run tauri build</code></pre>
+
+  <div style="margin-top:2rem">
+    <h3 style="font-size:1rem;margin-bottom:1rem">IDE Setup</h3>
+    <p style="color:var(--text2);font-size:.9rem">
+      Recommended: <a href="https://code.visualstudio.com/">VS Code</a> with
+      <a href="https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode">Tauri extension</a> and
+      <a href="https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer">rust-analyzer</a>.
+    </p>
+  </div>
+</section>
+
+<!-- ═══════════════ FOOTER ═══════════════ -->
+<footer>
+  <p>ShiftGraph v0.1.0 &mdash; Built with Tauri 2 + React 19 + Rust</p>
+</footer>
+
+<!-- ═══════════════ SCRIPTS ═══════════════ -->
+<script>
+  // ── Navbar scroll shadow ──
+  const nav = document.getElementById('mainNav');
+  window.addEventListener('scroll', () => {
+    nav.classList.toggle('scrolled', window.scrollY > 20);
+  });
+
+  // ── Active nav link on scroll ──
+  const sections = document.querySelectorAll('section[id]');
+  const navLinks = document.querySelectorAll('.nav-links a');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        navLinks.forEach(l => l.classList.remove('active'));
+        const id = entry.target.id;
+        const link = document.querySelector(`.nav-links a[href="#${id}"]`);
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { threshold: 0.3 });
+  sections.forEach(s => observer.observe(s));
+
+  // ── Scroll reveal ──
+  const revealObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+      }
+    });
+  }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+  document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+  // ── Tab switching ──
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tabId = btn.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(tabId).classList.add('active');
+    });
+  });
+
+  // ── Animated stat counters ──
+  const statObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const el = entry.target;
+        const target = parseInt(el.dataset.count);
+        let current = 0;
+        const step = Math.max(1, Math.floor(target / 20));
+        const interval = setInterval(() => {
+          current += step;
+          if (current >= target) { current = target; clearInterval(interval); }
+          el.textContent = current;
+        }, 40);
+        statObserver.unobserve(el);
+      }
+    });
+  }, { threshold: 0.5 });
+  document.querySelectorAll('[data-count]').forEach(el => statObserver.observe(el));
+</script>
+
+</body>
+</html>
