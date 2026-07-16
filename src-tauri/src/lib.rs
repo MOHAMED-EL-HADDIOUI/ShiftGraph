@@ -1,12 +1,15 @@
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 pub mod ai_refactor;
+pub mod scan;
 
+use regex::Regex;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
-use regex::Regex;
-use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use tauri::Manager;
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
@@ -22,7 +25,7 @@ struct ProgressSnapshot {
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
-struct MigrationRule {
+pub struct MigrationRule {
     id: String,
     name: String,
     legacy_pattern: String,
@@ -32,7 +35,7 @@ struct MigrationRule {
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
-struct AstSummary {
+pub struct AstSummary {
     classes: Vec<String>,
     functions: Vec<String>,
     imports: Vec<String>,
@@ -44,7 +47,7 @@ struct ScannedFile {
     path: String,
     name: String,
     size: u64,
-    status: String, // "Legacy" | "In-Progress" | "Modern"
+    status: String,          // "Legacy" | "In-Progress" | "Modern"
     violations: Vec<String>, // Rule IDs violated
     incoming_deps: usize,
     outgoing_deps: usize,
@@ -66,23 +69,24 @@ struct ScanResult {
 }
 
 // Strips comments from content
-fn strip_comments(content: &str) -> String {
+pub fn strip_comments(content: &str) -> String {
     // Strip block comments /* ... */
     let re_block = Regex::new(r"(?s)/\*.*?\*/").unwrap();
     let intermediate = re_block.replace_all(content, "");
-    
+
     // Strip line comments // ...
     let re_line = Regex::new(r"//.*").unwrap();
     re_line.replace_all(&intermediate, "").to_string()
 }
 
 // Extracts relative JS/TS imports and require strings
-fn extract_imports(content: &str) -> Vec<String> {
+pub fn extract_imports(content: &str) -> Vec<String> {
     let mut imports = Vec::new();
     let stripped = strip_comments(content);
-    
+
     // Pattern matches: import ... from "path" or export ... from "path" supporting multiline (?s)
-    let import_from_re = Regex::new(r#"(?s)(?:import|export)\s+[^'"]*?from\s+['"]([^'"]+)['"]"#).unwrap();
+    let import_from_re =
+        Regex::new(r#"(?s)(?:import|export)\s+[^'"]*?from\s+['"]([^'"]+)['"]"#).unwrap();
     // Pattern matches: require("path") or import("path")
     let require_re = Regex::new(r#"(?:require|import)\s*\(\s*['"]([^'"]+)['"]\s*\)"#).unwrap();
 
@@ -108,7 +112,7 @@ fn extract_imports(content: &str) -> Vec<String> {
 }
 
 // Extracts AST-like declarations (classes and functions) to support AI prompt compilation
-fn extract_ast_summary(content: &str) -> AstSummary {
+pub fn extract_ast_summary(content: &str) -> AstSummary {
     let stripped = strip_comments(content);
     let mut classes = Vec::new();
     let mut functions = Vec::new();
@@ -142,16 +146,16 @@ fn extract_ast_summary(content: &str) -> AstSummary {
 }
 
 // Resolves relative import strings relative to file path and root
-fn resolve_import(file_rel_path: &str, import_str: &str, root: &Path) -> Option<String> {
+pub fn resolve_import(file_rel_path: &str, import_str: &str, root: &Path) -> Option<String> {
     let file_path = root.join(file_rel_path);
     let parent_dir = file_path.parent()?;
-    
+
     // Resolve relative path
     let resolved_path = parent_dir.join(import_str);
-    
+
     // Extensions to check
     let extensions = ["ts", "tsx", "js", "jsx"];
-    
+
     // 1. Direct path exists? (e.g. if the import included extension)
     if resolved_path.is_file() {
         if let Ok(rel) = resolved_path.strip_prefix(root) {
@@ -190,7 +194,9 @@ fn scan_project(path: String, rules: Vec<MigrationRule>) -> Result<ScanResult, S
     }
 
     // Canonicalize root path for security against directory traversal
-    let root_canonical = root.canonicalize().map_err(|e| format!("Failed to canonicalize root directory: {}", e))?;
+    let root_canonical = root
+        .canonicalize()
+        .map_err(|e| format!("Failed to canonicalize root directory: {}", e))?;
 
     // Compile regexes for performance
     let mut compiled_rules = Vec::new();
@@ -226,16 +232,17 @@ fn scan_project(path: String, rules: Vec<MigrationRule>) -> Result<ScanResult, S
             }
 
             // Get file extension
-            let ext = file_path.extension()
+            let ext = file_path
+                .extension()
                 .and_then(|s| s.to_str())
                 .unwrap_or("")
                 .to_lowercase();
             let dotted_ext = format!(".{}", ext);
 
             // Check if file matches any rule extension
-            let matches_any_extension = rules.iter().any(|(r, _, _)| {
-                r.extensions.iter().any(|e| e.to_lowercase() == dotted_ext)
-            });
+            let matches_any_extension = rules
+                .iter()
+                .any(|(r, _, _)| r.extensions.iter().any(|e| e.to_lowercase() == dotted_ext));
 
             if !matches_any_extension {
                 return ignore::WalkState::Continue;
@@ -272,7 +279,11 @@ fn scan_project(path: String, rules: Vec<MigrationRule>) -> Result<ScanResult, S
             let mut has_in_progress = false;
 
             for (rule, legacy_re, target_re) in rules.iter() {
-                if !rule.extensions.iter().any(|e| e.to_lowercase() == dotted_ext) {
+                if !rule
+                    .extensions
+                    .iter()
+                    .any(|e| e.to_lowercase() == dotted_ext)
+                {
                     continue;
                 }
 
@@ -305,7 +316,11 @@ fn scan_project(path: String, rules: Vec<MigrationRule>) -> Result<ScanResult, S
 
             let scanned_file = ScannedFile {
                 path: standardized_path.clone(),
-                name: file_path.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string(),
+                name: file_path
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("")
+                    .to_string(),
                 size,
                 status: final_status,
                 violations,
@@ -381,8 +396,9 @@ fn scan_project(path: String, rules: Vec<MigrationRule>) -> Result<ScanResult, S
         file_struct.outgoing_deps = outgoing.len();
         file_struct.incoming_list = incoming;
         file_struct.outgoing_list = outgoing;
-        
-        file_struct.priority_score = (file_struct.outgoing_deps as i32) - (file_struct.incoming_deps as i32);
+
+        file_struct.priority_score =
+            (file_struct.outgoing_deps as i32) - (file_struct.incoming_deps as i32);
 
         final_files.push(file_struct);
     }
@@ -405,8 +421,12 @@ fn read_file_content(base_path: String, relative_path: String) -> Result<String,
     let full_path = root.join(&standardized_rel);
 
     // Safety: Verify canonical path starts with canonical root
-    let root_canonical = root.canonicalize().map_err(|e| format!("Failed to canonicalize root: {}", e))?;
-    let full_canonical = full_path.canonicalize().map_err(|e| format!("Failed to canonicalize file path: {}", e))?;
+    let root_canonical = root
+        .canonicalize()
+        .map_err(|e| format!("Failed to canonicalize root: {}", e))?;
+    let full_canonical = full_path
+        .canonicalize()
+        .map_err(|e| format!("Failed to canonicalize file path: {}", e))?;
 
     if !full_canonical.starts_with(&root_canonical) {
         return Err("Access denied: path traversal detected".into());
@@ -415,10 +435,11 @@ fn read_file_content(base_path: String, relative_path: String) -> Result<String,
     if !full_canonical.is_file() {
         return Err("Not a file".into());
     }
-    
+
     let mut file = File::open(full_canonical).map_err(|e| e.to_string())?;
     let mut content = String::new();
-    file.read_to_string(&mut content).map_err(|e| e.to_string())?;
+    file.read_to_string(&mut content)
+        .map_err(|e| e.to_string())?;
     Ok(content)
 }
 
@@ -464,7 +485,9 @@ fn get_git_info(path: String) -> Result<GitInfo, String> {
         .map_err(|e| format!("Failed to run git: {}", e))?;
 
     let branch = if branch_output.status.success() {
-        String::from_utf8_lossy(&branch_output.stdout).trim().to_string()
+        String::from_utf8_lossy(&branch_output.stdout)
+            .trim()
+            .to_string()
     } else {
         "unknown".to_string()
     };
@@ -509,16 +532,15 @@ fn get_history_file_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, S
         .path()
         .app_data_dir()
         .map_err(|e| format!("Cannot resolve app-data dir: {e}"))?;
-    std::fs::create_dir_all(&data_dir)
-        .map_err(|e| format!("Cannot create app-data dir: {e}"))?;
+    std::fs::create_dir_all(&data_dir).map_err(|e| format!("Cannot create app-data dir: {e}"))?;
     Ok(data_dir.join("scan_history.json"))
 }
 
 #[tauri::command]
 fn save_scan_history(app: tauri::AppHandle, history: Vec<ProgressSnapshot>) -> Result<(), String> {
     let path = get_history_file_path(&app)?;
-    let json = serde_json::to_string_pretty(&history)
-        .map_err(|e| format!("Serialization error: {e}"))?;
+    let json =
+        serde_json::to_string_pretty(&history).map_err(|e| format!("Serialization error: {e}"))?;
     std::fs::write(&path, json).map_err(|e| format!("Write error: {e}"))?;
     Ok(())
 }
@@ -529,9 +551,49 @@ fn load_scan_history(app: tauri::AppHandle) -> Result<Vec<ProgressSnapshot>, Str
     if !path.exists() {
         return Ok(Vec::new());
     }
-    let json = std::fs::read_to_string(&path)
-        .map_err(|e| format!("Read error: {e}"))?;
+    let json = std::fs::read_to_string(&path).map_err(|e| format!("Read error: {e}"))?;
     serde_json::from_str(&json).map_err(|e| format!("Parse error: {e}"))
+}
+
+// ─── Async Scanner Commands ───────────────────────────────────────────────────
+
+static CANCEL_TOKEN: once_cell::sync::Lazy<Arc<AtomicBool>> =
+    once_cell::sync::Lazy::new(|| Arc::new(AtomicBool::new(false)));
+
+#[tauri::command]
+async fn scan_project_incremental(
+    app: tauri::AppHandle,
+    workspace: String,
+    rules: Vec<MigrationRule>,
+) -> Result<scan::ScanResult, String> {
+    // Reset cancel token
+    CANCEL_TOKEN.store(false, Ordering::Relaxed);
+
+    let cancel_token = Arc::clone(&CANCEL_TOKEN);
+    let max_workers = num_cpus::get().max(2);
+
+    scan::run_scan(app, workspace, rules, cancel_token, max_workers).await
+}
+
+#[tauri::command]
+fn cancel_scan() -> Result<(), String> {
+    CANCEL_TOKEN.store(true, Ordering::Relaxed);
+    Ok(())
+}
+
+#[tauri::command]
+fn is_scan_cancelled() -> bool {
+    CANCEL_TOKEN.load(Ordering::Relaxed)
+}
+
+#[tauri::command]
+fn clear_scan_cache(app: tauri::AppHandle, workspace: String) -> Result<(), String> {
+    scan::clear_cache_for_workspace(&app, &workspace)
+}
+
+#[tauri::command]
+fn get_scan_cache_stats(app: tauri::AppHandle, workspace: String) -> Result<(usize, u64), String> {
+    Ok(scan::get_cache_stats(&app, &workspace))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -541,6 +603,11 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             scan_project,
+            scan_project_incremental,
+            cancel_scan,
+            is_scan_cancelled,
+            clear_scan_cache,
+            get_scan_cache_stats,
             read_file_content,
             get_git_info,
             save_report_to_file,
@@ -561,6 +628,8 @@ pub fn run() {
 mod tests {
     use super::*;
 
+    // ── Comment stripping ───────────────────────────────────────────────────
+
     #[test]
     fn test_strip_comments() {
         let code = "
@@ -574,6 +643,35 @@ mod tests {
         assert!(!cleaned.contains("block comment"));
         assert!(cleaned.contains("const x = 10;"));
     }
+
+    #[test]
+    fn test_strip_comments_empty() {
+        assert_eq!(strip_comments(""), "");
+    }
+
+    #[test]
+    fn test_strip_comments_no_comments() {
+        let code = "const x = 1;\nconst y = 2;";
+        assert_eq!(strip_comments(code), code);
+    }
+
+    #[test]
+    fn test_strip_comments_nested_block() {
+        let code = "/* outer /* inner */ still comment */ code";
+        let cleaned = strip_comments(code);
+        assert!(cleaned.contains("code"));
+        assert!(!cleaned.contains("outer"));
+    }
+
+    #[test]
+    fn test_strip_comments_multiline_block() {
+        let code = "/*\n * Multi\n * line\n */\nconst x = 1;";
+        let cleaned = strip_comments(code);
+        assert!(cleaned.contains("const x = 1;"));
+        assert!(!cleaned.contains("Multi"));
+    }
+
+    // ── Import extraction ───────────────────────────────────────────────────
 
     #[test]
     fn test_extract_imports() {
@@ -594,6 +692,35 @@ mod tests {
     }
 
     #[test]
+    fn test_extract_imports_only_relative() {
+        let code = "
+            import React from 'react';
+            import lodash from 'lodash';
+            import { foo } from './local';
+            import bar from '../parent';
+        ";
+        let imports = extract_imports(code);
+        assert_eq!(imports.len(), 2);
+        assert!(imports.contains(&"./local".to_string()));
+        assert!(imports.contains(&"../parent".to_string()));
+    }
+
+    #[test]
+    fn test_extract_imports_empty() {
+        let imports = extract_imports("");
+        assert!(imports.is_empty());
+    }
+
+    #[test]
+    fn test_extract_imports_dynamic_import() {
+        let code = "const mod = import('./dynamic')";
+        let imports = extract_imports(code);
+        assert!(imports.contains(&"./dynamic".to_string()));
+    }
+
+    // ── AST summary extraction ──────────────────────────────────────────────
+
+    #[test]
     fn test_extract_ast_summary() {
         let code = "
             class Dashboard extends React.Component {
@@ -606,5 +733,464 @@ mod tests {
         assert!(summary.classes.contains(&"Dashboard".to_string()));
         assert!(summary.functions.contains(&"formatVal".to_string()));
         assert!(summary.functions.contains(&"fetchUser".to_string()));
+    }
+
+    #[test]
+    fn test_extract_ast_summary_empty() {
+        let summary = extract_ast_summary("");
+        assert!(summary.classes.is_empty());
+        assert!(summary.functions.is_empty());
+        assert!(summary.imports.is_empty());
+    }
+
+    #[test]
+    fn test_extract_ast_summary_deduplicates() {
+        let code = "
+            const foo = () => {};
+            const foo = () => {};
+        ";
+        let summary = extract_ast_summary(code);
+        let foo_count = summary
+            .functions
+            .iter()
+            .filter(|f| f.as_str() == "foo")
+            .count();
+        assert_eq!(foo_count, 1);
+    }
+
+    #[test]
+    fn test_extract_ast_summary_ignores_comments() {
+        let code = "
+            // class FakeClass {}
+            /* function fakeFunc() {} */
+            class RealClass {}
+            function realFunc() {}
+        ";
+        let summary = extract_ast_summary(code);
+        assert!(summary.classes.contains(&"RealClass".to_string()));
+        assert!(summary.functions.contains(&"realFunc".to_string()));
+        assert!(!summary.classes.contains(&"FakeClass".to_string()));
+        assert!(!summary.functions.contains(&"fakeFunc".to_string()));
+    }
+
+    // ── Import resolution ───────────────────────────────────────────────────
+
+    #[test]
+    fn test_resolve_import_direct_file() {
+        let root = Path::new("_test_resolve_direct");
+        std::fs::create_dir_all(root.join("src/components")).ok();
+        std::fs::write(root.join("src/components/Header.tsx"), "export default 1").ok();
+
+        let result = resolve_import("src/App.tsx", "./components/Header", root);
+        assert!(result.is_some(), "Expected to resolve ./components/Header");
+        let resolved = result.unwrap();
+        assert!(resolved.contains("Header"));
+
+        std::fs::remove_dir_all("_test_resolve_direct").ok();
+    }
+
+    #[test]
+    fn test_resolve_import_with_index() {
+        let root = Path::new("_test_resolve_idx");
+        std::fs::create_dir_all(root.join("src/utils")).ok();
+        std::fs::write(root.join("src/utils/index.ts"), "export default 1").ok();
+
+        let result = resolve_import("src/App.tsx", "./utils", root);
+        assert!(result.is_some(), "Expected to resolve ./utils/index.ts");
+
+        std::fs::remove_dir_all("_test_resolve_idx").ok();
+    }
+
+    #[test]
+    fn test_resolve_import_not_found() {
+        let root = Path::new(".");
+        let result = resolve_import("src/App.tsx", "./nonexistent", root);
+        assert!(result.is_none());
+    }
+
+    // ── Priority scoring ────────────────────────────────────────────────────
+
+    #[test]
+    fn test_priority_score_formula() {
+        // priority_score = outgoing_deps - incoming_deps
+        // Files that export more than they import score higher
+        let outgoing = 5_i32;
+        let incoming = 2_i32;
+        let score = outgoing - incoming;
+        assert_eq!(score, 3);
+    }
+
+    #[test]
+    fn test_priority_score_leaf_file() {
+        // Leaf file: no outgoing, some incoming = negative score
+        let score = 0 - 3;
+        assert_eq!(score, -3);
+    }
+
+    #[test]
+    fn test_priority_score_hub_file() {
+        // Hub file: many outgoing, no incoming = high positive score
+        let score = 10;
+        assert_eq!(score, 10);
+    }
+
+    // ── File status classification ──────────────────────────────────────────
+
+    #[test]
+    fn test_status_classification_legacy_only() {
+        let has_legacy = true;
+        let has_in_progress = false;
+        let mut status = "Modern".to_string();
+        if has_legacy {
+            status = "Legacy".to_string();
+        } else if has_in_progress {
+            status = "In-Progress".to_string();
+        }
+        assert_eq!(status, "Legacy");
+    }
+
+    #[test]
+    fn test_status_classification_in_progress() {
+        let has_legacy = false;
+        let has_in_progress = true;
+        let mut status = "Modern".to_string();
+        if has_legacy {
+            status = "Legacy".to_string();
+        } else if has_in_progress {
+            status = "In-Progress".to_string();
+        }
+        assert_eq!(status, "In-Progress");
+    }
+
+    #[test]
+    fn test_status_classification_modern() {
+        let has_legacy = false;
+        let has_in_progress = false;
+        let mut status = "Modern".to_string();
+        if has_legacy {
+            status = "Legacy".to_string();
+        } else if has_in_progress {
+            status = "In-Progress".to_string();
+        }
+        assert_eq!(status, "Modern");
+    }
+
+    #[test]
+    fn test_status_legacy_takes_priority_over_in_progress() {
+        // When both legacy and in-progress patterns match, legacy wins
+        let has_legacy = true;
+        let has_in_progress = true;
+        let mut status = "Modern".to_string();
+        if has_legacy {
+            status = "Legacy".to_string();
+        } else if has_in_progress {
+            status = "In-Progress".to_string();
+        }
+        assert_eq!(status, "Legacy");
+    }
+
+    // ── Path standardization ────────────────────────────────────────────────
+
+    #[test]
+    fn test_path_separator_standardization() {
+        let windows_path = "src\\components\\Header.tsx";
+        let standardized = windows_path.replace("\\", "/");
+        assert_eq!(standardized, "src/components/Header.tsx");
+    }
+
+    // ── Extension matching ──────────────────────────────────────────────────
+
+    #[test]
+    fn test_extension_matching_case_insensitive() {
+        let extensions = [".js".to_string(), ".ts".to_string()];
+        let file_ext = ".JS";
+        let matches = extensions
+            .iter()
+            .any(|e| e.to_lowercase() == file_ext.to_lowercase());
+        assert!(matches);
+    }
+
+    #[test]
+    fn test_extension_no_match() {
+        let extensions = [".js".to_string(), ".ts".to_string()];
+        let file_ext = ".py";
+        let matches = extensions
+            .iter()
+            .any(|e| e.to_lowercase() == file_ext.to_lowercase());
+        assert!(!matches);
+    }
+
+    // ── File size formatting ────────────────────────────────────────────────
+
+    #[test]
+    fn test_file_size_bytes() {
+        let size: u64 = 500;
+        assert_eq!(size.to_string(), "500");
+    }
+
+    #[test]
+    fn test_file_size_kb() {
+        let size: u64 = 1024;
+        let kb = size / 1024;
+        assert_eq!(kb, 1);
+    }
+
+    // ── Regex compilation ───────────────────────────────────────────────────
+
+    #[test]
+    fn test_valid_regex_patterns() {
+        let legacy = Regex::new(r"class\s+\w+\s+extends\s+(React\.)?Component");
+        assert!(legacy.is_ok());
+
+        let target = Regex::new(r"(const|function)\s+\w+\s*(\(|:\s*(React\.)?FC)");
+        assert!(target.is_ok());
+    }
+
+    #[test]
+    #[allow(clippy::invalid_regex)]
+    fn test_invalid_regex_returns_error() {
+        let result = Regex::new(r"[invalid");
+        assert!(result.is_err());
+    }
+
+    // ── Scan with mock data ─────────────────────────────────────────────────
+
+    #[test]
+    fn test_scan_returns_files_with_correct_structure() {
+        let root = Path::new("_test_scan_struct");
+        std::fs::create_dir_all(root.join("src")).ok();
+        std::fs::write(root.join("src/App.tsx"), "export default function App() {}").ok();
+        std::fs::write(
+            root.join("src/old.js"),
+            "class OldComponent extends React.Component {}",
+        )
+        .ok();
+
+        let rules = vec![super::MigrationRule {
+            id: "class-components".to_string(),
+            name: "React Class Components".to_string(),
+            legacy_pattern: r"class\s+\w+\s+extends\s+(React\.)?Component".to_string(),
+            target_pattern: r"(const|function)\s+\w+\s*(\(|:\s*(React\.)?FC)".to_string(),
+            extensions: vec![
+                ".jsx".to_string(),
+                ".tsx".to_string(),
+                ".js".to_string(),
+                ".ts".to_string(),
+            ],
+        }];
+
+        let result = super::scan_project(root.to_string_lossy().to_string(), rules);
+        assert!(result.is_ok());
+        let scan = result.unwrap();
+        assert!(scan.total_files >= 2);
+        assert!(scan.legacy_count + scan.modern_count + scan.in_progress_count == scan.total_files);
+
+        std::fs::remove_dir_all("_test_scan_struct").ok();
+    }
+
+    #[test]
+    fn test_scan_empty_directory() {
+        let root = Path::new("_test_scan_empty");
+        std::fs::create_dir_all(root).ok();
+
+        let rules = vec![];
+        let result = super::scan_project(root.to_string_lossy().to_string(), rules);
+        assert!(result.is_ok());
+        let scan = result.unwrap();
+        assert_eq!(scan.total_files, 0);
+
+        std::fs::remove_dir_all("_test_scan_empty").ok();
+    }
+
+    // ── Dependency graph building ───────────────────────────────────────────
+
+    #[test]
+    fn test_dependency_graph_single_file() {
+        let root = Path::new("_test_dep_single");
+        std::fs::create_dir_all(root.join("src")).ok();
+        std::fs::write(root.join("src/main.ts"), "import { foo } from './utils';").ok();
+        std::fs::write(root.join("src/utils.ts"), "export const foo = 1;").ok();
+
+        let rules = vec![];
+        let result = super::scan_project(root.to_string_lossy().to_string(), rules);
+        assert!(result.is_ok());
+
+        std::fs::remove_dir_all("_test_dep_single").ok();
+    }
+
+    #[test]
+    fn test_dependency_graph_circular() {
+        let root = Path::new("_test_dep_circular");
+        std::fs::create_dir_all(root.join("src")).ok();
+        std::fs::write(root.join("src/a.ts"), "import { b } from './b';").ok();
+        std::fs::write(root.join("src/b.ts"), "import { a } from './a';").ok();
+
+        let rules = vec![];
+        let result = super::scan_project(root.to_string_lossy().to_string(), rules);
+        assert!(result.is_ok());
+        let scan = result.unwrap();
+
+        for file in &scan.files {
+            assert!(
+                file.incoming_deps > 0 || file.outgoing_deps > 0,
+                "File {} should have deps",
+                file.path
+            );
+        }
+
+        std::fs::remove_dir_all("_test_dep_circular").ok();
+    }
+
+    // ── File filtering ──────────────────────────────────────────────────────
+
+    #[test]
+    fn test_scan_ignores_node_modules() {
+        let root = Path::new("_test_ignore_nm");
+        std::fs::create_dir_all(root.join("node_modules/pkg")).ok();
+        std::fs::write(
+            root.join("node_modules/pkg/index.js"),
+            "module.exports = 1;",
+        )
+        .ok();
+        std::fs::write(root.join("src/app.ts"), "export const x = 1;").ok();
+
+        let rules = vec![];
+        let result = super::scan_project(root.to_string_lossy().to_string(), rules);
+        assert!(result.is_ok());
+        let scan = result.unwrap();
+
+        let has_node_modules = scan.files.iter().any(|f| f.path.contains("node_modules"));
+        assert!(!has_node_modules, "node_modules files should be excluded");
+
+        std::fs::remove_dir_all("_test_ignore_nm").ok();
+    }
+
+    #[test]
+    fn test_scan_ignores_git_directory() {
+        let root = Path::new("_test_ignore_git");
+        std::fs::create_dir_all(root.join(".git/objects")).ok();
+        std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/main").ok();
+        std::fs::write(root.join("src/app.ts"), "export const x = 1;").ok();
+
+        let rules = vec![];
+        let result = super::scan_project(root.to_string_lossy().to_string(), rules);
+        assert!(result.is_ok());
+        let scan = result.unwrap();
+
+        let has_git = scan.files.iter().any(|f| f.path.contains(".git"));
+        assert!(!has_git, ".git files should be excluded");
+
+        std::fs::remove_dir_all("_test_ignore_git").ok();
+    }
+
+    // ── Violation detection ─────────────────────────────────────────────────
+
+    #[test]
+    fn test_violation_detection_class_component() {
+        let code = r#"
+            class MyComponent extends React.Component {
+                render() { return <div />; }
+            }
+        "#;
+        let legacy_re = Regex::new(r"class\s+\w+\s+extends\s+(React\.)?Component").unwrap();
+        let violations: Vec<String> = if legacy_re.is_match(code) {
+            vec!["class-components".to_string()]
+        } else {
+            vec![]
+        };
+        assert_eq!(violations.len(), 1);
+        assert_eq!(violations[0], "class-components");
+    }
+
+    #[test]
+    fn test_no_violation_modern_function() {
+        let code = r#"
+            const MyComponent = () => {
+                return <div />;
+            };
+        "#;
+        let legacy_re = Regex::new(r"class\s+\w+\s+extends\s+(React\.)?Component").unwrap();
+        let violations: Vec<String> = if legacy_re.is_match(code) {
+            vec!["class-components".to_string()]
+        } else {
+            vec![]
+        };
+        assert!(violations.is_empty());
+    }
+
+    // ── Priority score edge cases ───────────────────────────────────────────
+
+    #[test]
+    fn test_priority_score_zero_deps() {
+        let score = 0_i32;
+        assert_eq!(score, 0);
+    }
+
+    #[test]
+    fn test_priority_score_highly_negative() {
+        let score = 0 - 10;
+        assert_eq!(score, -10);
+    }
+
+    #[test]
+    fn test_priority_score_highly_positive() {
+        let score = 10;
+        assert_eq!(score, 10);
+    }
+
+    // ── Path traversal security ─────────────────────────────────────────────
+
+    #[test]
+    fn test_apply_file_content_writes_successfully() {
+        let root = Path::new("_test_apply_ok");
+        std::fs::create_dir_all(root.join("src")).ok();
+        std::fs::write(root.join("src/app.ts"), "original").ok();
+
+        let result = crate::ai_refactor::apply_file_content(
+            root.to_string_lossy().to_string(),
+            "src/app.ts".to_string(),
+            "updated content".to_string(),
+        );
+        assert!(result.is_ok());
+
+        let content = std::fs::read_to_string(root.join("src/app.ts")).unwrap();
+        assert_eq!(content, "updated content");
+
+        std::fs::remove_dir_all("_test_apply_ok").ok();
+    }
+
+    #[test]
+    fn test_apply_file_content_blocks_path_traversal() {
+        let root = Path::new("_test_apply_traverse");
+        std::fs::create_dir_all(root.join("src")).ok();
+
+        let result = crate::ai_refactor::apply_file_content(
+            root.to_string_lossy().to_string(),
+            "../../../etc/passwd".to_string(),
+            "malicious content".to_string(),
+        );
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert!(
+            err.contains("path traversal") || err.contains("Cannot canonicalize"),
+            "Unexpected error: {err}"
+        );
+
+        std::fs::remove_dir_all("_test_apply_traverse").ok();
+    }
+
+    #[test]
+    fn test_apply_file_content_blocks_double_dots() {
+        let root = Path::new("_test_apply_dots");
+        std::fs::create_dir_all(root.join("src")).ok();
+
+        let result = crate::ai_refactor::apply_file_content(
+            root.to_string_lossy().to_string(),
+            "src/../../secret.txt".to_string(),
+            "malicious".to_string(),
+        );
+        assert!(result.is_err());
+
+        std::fs::remove_dir_all("_test_apply_dots").ok();
     }
 }

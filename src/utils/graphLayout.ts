@@ -149,7 +149,7 @@ export function runLayout(
 
 // ─── Builder ──────────────────────────────────────────────────────────────────
 
-import type { ScannedFile } from "../contexts/MigrationContext";
+import type { ScannedFile } from "../types";
 
 /**
  * Convert a list of ScannedFile objects into a GraphData object ready for layout.
@@ -197,7 +197,7 @@ export function buildGraph(
   const pathSet = new Set(included.map((f) => f.path));
 
   included.forEach((f) => {
-    f.outgoingList.forEach((dep) => {
+    f.outgoingList.forEach((dep: string) => {
       if (pathSet.has(dep) && dep !== f.path) {
         edges.push({ source: f.path, target: dep });
       }

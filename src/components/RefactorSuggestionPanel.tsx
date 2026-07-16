@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useMigration } from "../contexts/MigrationContext";
+import { useWorkspace } from "../hooks/useWorkspace";
+import { useGraph } from "../hooks/useGraph";
 import { computeLineDiff, diffStats } from "../utils/lineDiff";
 import {
   Sparkles,
@@ -138,7 +140,9 @@ export const RefactorSuggestionPanel: React.FC<Props> = ({
   targetPattern,
   filePath,
 }) => {
-  const { activeWorkspace, scanResult, setCurrentView, scanWorkspace } = useMigration();
+  const { setCurrentView } = useMigration();
+  const { activeWorkspace, scanWorkspace } = useWorkspace();
+  const { scanResult } = useGraph();
 
   const [panelState, setPanelState] = useState<PanelState>("idle");
   const [suggestion, setSuggestion] = useState<RefactorSuggestion | null>(null);

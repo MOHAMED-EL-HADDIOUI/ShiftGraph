@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import { useMigration } from "../contexts/MigrationContext";
-import { GitBranch, GitCommit as GitCommitIcon, Download, TrendingUp, HelpCircle, CheckCircle, RefreshCw, Calendar, User } from "lucide-react";
+import { GitBranch, GitCommit as GitCommitIcon, Download, TrendingUp, HelpCircle, CheckCircle, RefreshCw, Calendar, User, FileJson } from "lucide-react";
 import { PageHeader } from "./PageHeader";
 
 export const ReportsView: React.FC = () => {
   const { gitInfo, gitLoading, progressHistory, exportReport, scanResult, projectName, activeWorkspace } = useMigration();
   const [exporting, setExporting] = useState(false);
+  const [exportFormat, setExportFormat] = useState<"md" | "json">("md");
   const [exportedSuccess, setExportedSuccess] = useState(false);
 
   if (!scanResult || !activeWorkspace) {
@@ -17,11 +18,12 @@ export const ReportsView: React.FC = () => {
     );
   }
 
-  const handleExport = async () => {
+  const handleExport = async (format: "md" | "json") => {
+    setExportFormat(format);
     setExporting(true);
     setExportedSuccess(false);
     try {
-      await exportReport();
+      await exportReport(format);
       setExportedSuccess(true);
       setTimeout(() => setExportedSuccess(false), 4000);
     } finally {
@@ -51,20 +53,36 @@ export const ReportsView: React.FC = () => {
         title="Reports & Git History"
         description="Track migration velocity over time, query git commit timelines, and export status summaries."
       >
-        <button
-          onClick={handleExport}
-          disabled={exporting}
-          className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition duration-200 cursor-pointer shadow-lg shadow-indigo-500/20 disabled:opacity-50"
-        >
-          {exporting ? (
-            <RefreshCw className="w-4 h-4 animate-spin" />
-          ) : exportedSuccess ? (
-            <CheckCircle className="w-4 h-4 text-emerald-300" />
-          ) : (
-            <Download className="w-4 h-4" />
-          )}
-          {exportedSuccess ? "Report Exported!" : "Export Report (.md)"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => handleExport("md")}
+            disabled={exporting}
+            className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition duration-200 cursor-pointer shadow-lg shadow-indigo-500/20 disabled:opacity-50"
+          >
+            {exporting && exportFormat === "md" ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : exportedSuccess && exportFormat === "md" ? (
+              <CheckCircle className="w-4 h-4 text-emerald-300" />
+            ) : (
+              <Download className="w-4 h-4" />
+            )}
+            {exportedSuccess && exportFormat === "md" ? "Exported!" : "Export .md"}
+          </button>
+          <button
+            onClick={() => handleExport("json")}
+            disabled={exporting}
+            className="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition duration-200 cursor-pointer shadow-lg disabled:opacity-50"
+          >
+            {exporting && exportFormat === "json" ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : exportedSuccess && exportFormat === "json" ? (
+              <CheckCircle className="w-4 h-4 text-emerald-300" />
+            ) : (
+              <FileJson className="w-4 h-4" />
+            )}
+            {exportedSuccess && exportFormat === "json" ? "Exported!" : "Export .json"}
+          </button>
+        </div>
       </PageHeader>
 
       {/* Grid: Trend Chart & Git Branch Header */}

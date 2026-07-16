@@ -5,7 +5,7 @@ import React, {
   useCallback,
   useMemo,
 } from "react";
-import { useMigration } from "../contexts/MigrationContext";
+import { useGraph } from "../hooks/useGraph";
 import { buildGraph, GraphNode, GraphEdge } from "../utils/graphLayout";
 import { PageHeader } from "./PageHeader";
 import {
@@ -248,7 +248,7 @@ const EmptyState: React.FC<{ hasWorkspace: boolean }> = ({ hasWorkspace }) => (
 
 export const DependencyGraphView: React.FC = () => {
   const { scanResult, activeWorkspace, setCurrentView, setSelectedFilePath } =
-    useMigration();
+    useGraph();
 
   const svgRef = useRef<SVGSVGElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);

@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { useMigration } from "../contexts/MigrationContext";
+import { useAI } from "../hooks/useAI";
 import { Sliders, Plus, CheckCircle2, Lock, Sparkles, Loader2, Eye, EyeOff, Sun, Moon, Palette, Server } from "lucide-react";
 import { PageHeader } from "./PageHeader";
 
 export const SettingsView: React.FC = () => {
+  const { rules, toggleRule, addRule, theme, toggleTheme } = useMigration();
   const {
-    rules,
-    toggleRule,
-    addRule,
     apiKey,
     aiProvider,
     aiModel,
@@ -16,9 +15,7 @@ export const SettingsView: React.FC = () => {
     aiTestMessage,
     saveAiConfig,
     testAiConnection,
-    theme,
-    toggleTheme,
-  } = useMigration();
+  } = useAI();
 
   // AI config form state
   const [localProvider, setLocalProvider] = useState(aiProvider);
@@ -42,6 +39,9 @@ export const SettingsView: React.FC = () => {
     if (newProvider === "openai_nvidia") {
       setLocalModel("meta/llama-3.3-70b-instruct");
       setLocalBaseUrl("https://integrate.api.nvidia.com/v1");
+    } else if (newProvider === "ollama") {
+      setLocalModel("llama3.1");
+      setLocalBaseUrl("http://localhost:11434/v1");
     } else {
       setLocalModel("claude-sonnet-4-5");
       setLocalBaseUrl("https://api.anthropic.com/v1");
@@ -318,6 +318,7 @@ export const SettingsView: React.FC = () => {
               >
                 <option value="anthropic">Anthropic Native API (Claude)</option>
                 <option value="openai_nvidia">NVIDIA NIM / OpenAI Compatible API</option>
+                <option value="ollama">Ollama (Local LLM)</option>
               </select>
             </div>
 
@@ -336,6 +337,18 @@ export const SettingsView: React.FC = () => {
                   <option value="nvidia/llama-3.1-nemotron-70b-instruct">NVIDIA NIM — Nemotron 70B Instruct</option>
                   <option value="mistralai/mistral-large-2411">NVIDIA NIM — Mistral Large 2411</option>
                   <option value="deepseek-ai/deepseek-r1">NVIDIA NIM — DeepSeek R1</option>
+                </select>
+              ) : localProvider === "ollama" ? (
+                <select
+                  value={localModel}
+                  onChange={(e) => setLocalModel(e.target.value)}
+                  className="w-full bg-slate-800/60 border border-slate-700/50 rounded-lg py-2 px-3 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                >
+                  <option value="llama3.1">Llama 3.1</option>
+                  <option value="llama3.2">Llama 3.2</option>
+                  <option value="codellama">Code Llama</option>
+                  <option value="deepseek-coder">DeepSeek Coder</option>
+                  <option value="mistral">Mistral</option>
                 </select>
               ) : (
                 <select
@@ -362,7 +375,7 @@ export const SettingsView: React.FC = () => {
                   type={showKey ? "text" : "password"}
                   value={localApiKey}
                   onChange={(e) => setLocalApiKey(e.target.value)}
-                  placeholder={localProvider === "openai_nvidia" ? "nvapi-…" : "sk-ant-…"}
+                  placeholder={localProvider === "ollama" ? "No key needed for local Ollama" : localProvider === "openai_nvidia" ? "nvapi-…" : "sk-ant-…"}
                   className="w-full bg-slate-800/60 border border-slate-700/50 rounded-lg py-2 px-3 pr-9 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
                 />
                 <button
@@ -385,7 +398,7 @@ export const SettingsView: React.FC = () => {
                 type="text"
                 value={localBaseUrl}
                 onChange={(e) => setLocalBaseUrl(e.target.value)}
-                placeholder="https://integrate.api.nvidia.com/v1"
+                placeholder={localProvider === "ollama" ? "http://localhost:11434/v1" : localProvider === "openai_nvidia" ? "https://integrate.api.nvidia.com/v1" : "https://api.anthropic.com/v1"}
                 className="w-full bg-slate-800/60 border border-slate-700/50 rounded-lg py-2 px-3 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
               />
             </div>

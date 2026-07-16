@@ -1,9 +1,11 @@
 import React from "react";
 import { useMigration } from "../contexts/MigrationContext";
+import { useWorkspace } from "../hooks/useWorkspace";
 import { FolderCode, BarChart3, Files, Settings, Activity, FileSpreadsheet, Network, Search } from "lucide-react";
 
 export const Sidebar: React.FC = () => {
-  const { currentView, setCurrentView, activeWorkspace, projectName, scanning } = useMigration();
+  const { currentView, setCurrentView } = useMigration();
+  const { activeWorkspace, projectName, scanning } = useWorkspace();
 
   const navItems = [
     { id: "workspaces" as const, label: "Workspaces", icon: FolderCode },
@@ -63,14 +65,17 @@ export const Sidebar: React.FC = () => {
               key={item.id}
               onClick={() => !item.disabled && setCurrentView(item.id)}
               disabled={item.disabled}
-              className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer ${
+              className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer relative ${
                 item.disabled
                   ? "opacity-35 cursor-not-allowed text-slate-600"
                   : isActive
-                  ? "bg-indigo-600/10 border-l-2 border-indigo-500 text-indigo-400 font-semibold"
+                  ? "bg-indigo-600/10 text-indigo-400 font-semibold"
                   : "text-slate-400 hover:text-slate-200 hover:bg-slate-900/50"
               }`}
             >
+              {isActive && (
+                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-indigo-500 rounded-r-full" />
+              )}
               <Icon className={`w-5 h-5 ${isActive ? "text-indigo-400" : "text-slate-500"}`} />
               {item.label}
             </button>

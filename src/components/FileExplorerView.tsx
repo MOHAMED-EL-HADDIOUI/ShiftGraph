@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { useMigration, ScannedFile } from "../contexts/MigrationContext";
+import { useMigration } from "../contexts/MigrationContext";
+import { useGraph } from "../hooks/useGraph";
+import { ScannedFile } from "../types";
+import { formatSize } from "../utils/format";
 import { Folder, FileText, ChevronDown, ChevronRight, HelpCircle, HardDrive, RefreshCw, AlertCircle, CheckCircle2, Code } from "lucide-react";
 import { PageHeader } from "./PageHeader";
 import { RefactorSuggestionPanel } from "./RefactorSuggestionPanel";
@@ -12,32 +15,70 @@ interface TreeNode {
   fileData?: ScannedFile;
 }
 
+type StatusFilter = "all" | "Legacy" | "In-Progress" | "Modern" | "high-priority";
+
+const FILTER_TABS: { id: StatusFilter; label: string; color: string }[] = [
+  { id: "all", label: "All", color: "text-slate-300" },
+  { id: "Legacy", label: "Legacy", color: "text-rose-400" },
+  { id: "In-Progress", label: "In-Progress", color: "text-amber-400" },
+  { id: "Modern", label: "Modern", color: "text-emerald-400" },
+  { id: "high-priority", label: "High Priority", color: "text-indigo-400" },
+];
+
 export const FileExplorerView: React.FC = () => {
+  const { rules } = useMigration();
   const {
     scanResult,
     selectedFilePath,
     selectedFileContent,
     selectedFileLoading,
     loadSelectedFileContent,
-    rules,
-  } = useMigration();
+  } = useGraph();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
   const [focusedPath, setFocusedPath] = useState<string | null>(null);
 
   // Tree representation
   const [treeRoot, setTreeRoot] = useState<TreeNode | null>(null);
 
-  // Recalculate tree when files or search query changes
+  // Filter counts
+  const filterCounts = scanResult ? {
+    all: scanResult.totalFiles,
+    Legacy: scanResult.legacyCount,
+    "In-Progress": scanResult.inProgressCount,
+    Modern: scanResult.modernCount,
+    "high-priority": scanResult.files.filter((f) => f.priorityScore >= 2).length,
+  } : { all: 0, Legacy: 0, "In-Progress": 0, Modern: 0, "high-priority": 0 };
+
+  // Recalculate tree when files, search query, or status filter changes
   useEffect(() => {
     if (!scanResult) return;
 
-    const filtered = scanResult.files.filter(
-      (f) =>
+    const filtered = scanResult.files.filter((f) => {
+      // Search filter
+      const matchesSearch =
         f.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        f.path.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+        f.path.toLowerCase().includes(searchQuery.toLowerCase());
+      if (!matchesSearch) return false;
+
+      // Status filter
+      switch (statusFilter) {
+        case "all":
+          return true;
+        case "Legacy":
+          return f.status === "Legacy";
+        case "In-Progress":
+          return f.status === "In-Progress";
+        case "Modern":
+          return f.status === "Modern";
+        case "high-priority":
+          return f.priorityScore >= 2;
+        default:
+          return true;
+      }
+    });
 
     const root: TreeNode = { name: "Root", path: "", isFolder: true, children: {} };
 
@@ -76,7 +117,7 @@ export const FileExplorerView: React.FC = () => {
       Object.values(root.children).forEach((child) => registerExpansions(child));
       setExpandedFolders(expansions);
     }
-  }, [scanResult, searchQuery]);
+  }, [scanResult, searchQuery, statusFilter]);
 
   if (!scanResult) {
     return (
@@ -86,15 +127,6 @@ export const FileExplorerView: React.FC = () => {
       </div>
     );
   }
-
-  // Format file size helper
-  const formatSize = (bytes: number): string => {
-    if (bytes === 0) return "0 B";
-    const k = 1024;
-    const sizes = ["B", "KB", "MB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
-  };
 
   const toggleFolder = (path: string) => {
     setExpandedFolders((prev) => ({
@@ -311,7 +343,7 @@ export const FileExplorerView: React.FC = () => {
         className="w-80 border-r border-slate-800/80 bg-slate-950/20 p-4 flex flex-col h-full select-none focus:outline-none focus:ring-1 focus:ring-indigo-500/30 rounded-l-xl"
       >
         {/* Search */}
-        <div className="mb-4">
+        <div className="mb-3">
           <input
             type="text"
             value={searchQuery}
@@ -319,6 +351,24 @@ export const FileExplorerView: React.FC = () => {
             placeholder="Search files..."
             className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 transition duration-200"
           />
+        </div>
+
+        {/* Status Filter Tabs */}
+        <div className="flex flex-wrap gap-1.5 mb-4">
+          {FILTER_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setStatusFilter(tab.id)}
+              className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold transition cursor-pointer ${
+                statusFilter === tab.id
+                  ? "bg-indigo-600/20 border border-indigo-500/40 text-indigo-300"
+                  : "bg-slate-900/60 border border-slate-800/50 text-slate-500 hover:text-slate-300"
+              }`}
+            >
+              {tab.label}
+              <span className="ml-1 text-[9px] font-mono opacity-60">{filterCounts[tab.id]}</span>
+            </button>
+          ))}
         </div>
 
         {/* Tree container */}

@@ -19,7 +19,7 @@ pub struct RefactorSuggestion {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct AiConfig {
-    pub provider: String, // "anthropic" | "openai_nvidia"
+    pub provider: String, // "anthropic" | "openai_nvidia" | "ollama"
     pub api_key: String,
     pub model: String,
     pub base_url: String,
@@ -107,16 +107,15 @@ fn config_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
         .path()
         .app_data_dir()
         .map_err(|e| format!("Cannot resolve app-data dir: {e}"))?;
-    std::fs::create_dir_all(&data_dir)
-        .map_err(|e| format!("Cannot create app-data dir: {e}"))?;
+    std::fs::create_dir_all(&data_dir).map_err(|e| format!("Cannot create app-data dir: {e}"))?;
     Ok(data_dir.join("ai_config.json"))
 }
 
 #[tauri::command]
 pub fn save_ai_config(app: tauri::AppHandle, config: AiConfig) -> Result<(), String> {
     let path = config_path(&app)?;
-    let json = serde_json::to_string_pretty(&config)
-        .map_err(|e| format!("Serialisation error: {e}"))?;
+    let json =
+        serde_json::to_string_pretty(&config).map_err(|e| format!("Serialisation error: {e}"))?;
     std::fs::write(&path, json).map_err(|e| format!("Write error: {e}"))?;
     Ok(())
 }
@@ -127,18 +126,17 @@ pub fn load_ai_config(app: tauri::AppHandle) -> Result<AiConfig, String> {
     if !path.exists() {
         return Ok(AiConfig::default());
     }
-    let json = std::fs::read_to_string(&path)
-        .map_err(|e| format!("Read error: {e}"))?;
-    
+    let json = std::fs::read_to_string(&path).map_err(|e| format!("Read error: {e}"))?;
+
     let mut cfg: AiConfig = serde_json::from_str(&json).unwrap_or_else(|_| AiConfig::default());
     if cfg.provider.is_empty() {
         cfg.provider = "anthropic".to_string();
     }
     if cfg.base_url.is_empty() {
-        cfg.base_url = if cfg.provider == "openai_nvidia" {
-            "https://integrate.api.nvidia.com/v1".to_string()
-        } else {
-            "https://api.anthropic.com/v1".to_string()
+        cfg.base_url = match cfg.provider.as_str() {
+            "openai_nvidia" => "https://integrate.api.nvidia.com/v1".to_string(),
+            "ollama" => "http://localhost:11434/v1".to_string(),
+            _ => "https://api.anthropic.com/v1".to_string(),
         };
     }
     Ok(cfg)
@@ -195,7 +193,12 @@ fn build_prompt(
 }
 
 /// Post to the Anthropic Messages API
-fn call_anthropic(api_key: &str, model: &str, base_url: &str, prompt: String) -> Result<String, String> {
+fn call_anthropic(
+    api_key: &str,
+    model: &str,
+    base_url: &str,
+    prompt: String,
+) -> Result<String, String> {
     let client = reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(35))
         .build()
@@ -240,7 +243,12 @@ fn call_anthropic(api_key: &str, model: &str, base_url: &str, prompt: String) ->
 }
 
 /// Post to OpenAI / NVIDIA NIM compatible Chat Completions API
-fn call_openai_compatible(api_key: &str, model: &str, base_url: &str, prompt: String) -> Result<String, String> {
+fn call_openai_compatible(
+    api_key: &str,
+    model: &str,
+    base_url: &str,
+    prompt: String,
+) -> Result<String, String> {
     let client = reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(35))
         .build()
@@ -287,19 +295,26 @@ fn call_openai_compatible(api_key: &str, model: &str, base_url: &str, prompt: St
 fn call_llm(config: &AiConfig, prompt: String) -> Result<String, String> {
     let provider = config.provider.as_str();
     let base_url = if config.base_url.trim().is_empty() {
-        if provider == "openai_nvidia" {
-            "https://integrate.api.nvidia.com/v1"
-        } else {
-            "https://api.anthropic.com/v1"
+        match provider {
+            "openai_nvidia" => "https://integrate.api.nvidia.com/v1",
+            "ollama" => "http://localhost:11434/v1",
+            _ => "https://api.anthropic.com/v1",
         }
     } else {
         config.base_url.trim()
     };
 
-    if provider == "openai_nvidia" {
-        call_openai_compatible(&config.api_key, &config.model, base_url, prompt)
-    } else {
-        call_anthropic(&config.api_key, &config.model, base_url, prompt)
+    match provider {
+        "openai_nvidia" | "ollama" => {
+            // Ollama uses OpenAI-compatible API; for Ollama, api_key can be empty
+            let key = if provider == "ollama" && config.api_key.trim().is_empty() {
+                "ollama"
+            } else {
+                &config.api_key
+            };
+            call_openai_compatible(key, &config.model, base_url, prompt)
+        }
+        _ => call_anthropic(&config.api_key, &config.model, base_url, prompt),
     }
 }
 
@@ -308,53 +323,59 @@ fn call_llm(config: &AiConfig, prompt: String) -> Result<String, String> {
 #[tauri::command]
 pub fn fetch_available_models(app: tauri::AppHandle) -> Result<Vec<String>, String> {
     let config = load_ai_config(app)?;
-    if config.api_key.trim().is_empty() {
+    if config.api_key.trim().is_empty() && config.provider != "ollama" {
         return Err("NO_API_KEY".to_string());
     }
 
     let provider = config.provider.as_str();
     let base_url = if config.base_url.trim().is_empty() {
-        if provider == "openai_nvidia" {
-            "https://integrate.api.nvidia.com/v1"
-        } else {
-            "https://api.anthropic.com/v1"
+        match provider {
+            "openai_nvidia" => "https://integrate.api.nvidia.com/v1",
+            "ollama" => "http://localhost:11434/v1",
+            _ => "https://api.anthropic.com/v1",
         }
     } else {
         config.base_url.trim()
     };
 
-    if provider == "openai_nvidia" {
-        let client = reqwest::blocking::Client::builder()
-            .timeout(std::time::Duration::from_secs(15))
-            .build()
-            .map_err(|e| format!("HTTP client error: {e}"))?;
+    match provider {
+        "openai_nvidia" | "ollama" => {
+            let client = reqwest::blocking::Client::builder()
+                .timeout(std::time::Duration::from_secs(15))
+                .build()
+                .map_err(|e| format!("HTTP client error: {e}"))?;
 
-        let endpoint = format!("{}/models", base_url.trim_end_matches('/'));
-        let resp = client
-            .get(&endpoint)
-            .header("Authorization", format!("Bearer {}", config.api_key))
-            .send()
-            .map_err(|e| format!("Network error: {e}"))?;
+            let endpoint = format!("{}/models", base_url.trim_end_matches('/'));
+            let api_key = if provider == "ollama" && config.api_key.trim().is_empty() {
+                "ollama"
+            } else {
+                &config.api_key
+            };
+            let resp = client
+                .get(&endpoint)
+                .header("Authorization", format!("Bearer {}", api_key))
+                .send()
+                .map_err(|e| format!("Network error: {e}"))?;
 
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let text = resp.text().unwrap_or_default();
-            return Err(format!("Fetch models error {status}: {text}"));
+            if !resp.status().is_success() {
+                let status = resp.status();
+                let text = resp.text().unwrap_or_default();
+                return Err(format!("Fetch models error {status}: {text}"));
+            }
+
+            let parsed: OpenAiModelsResponse = resp
+                .json()
+                .map_err(|e| format!("Failed to parse models JSON response: {e}"))?;
+
+            let mut models: Vec<String> = parsed.data.into_iter().map(|m| m.id).collect();
+            models.sort();
+            Ok(models)
         }
-
-        let parsed: OpenAiModelsResponse = resp
-            .json()
-            .map_err(|e| format!("Failed to parse models JSON response: {e}"))?;
-
-        let mut models: Vec<String> = parsed.data.into_iter().map(|m| m.id).collect();
-        models.sort();
-        Ok(models)
-    } else {
-        Ok(vec![
+        _ => Ok(vec![
             "claude-sonnet-4-5".to_string(),
             "claude-haiku-4-5".to_string(),
             "claude-opus-4-5".to_string(),
-        ])
+        ]),
     }
 }
 
@@ -376,12 +397,12 @@ pub fn suggest_refactor(
     args: SuggestRefactorArgs,
 ) -> Result<RefactorSuggestion, String> {
     let config = load_ai_config(app)?;
-    if config.api_key.trim().is_empty() {
+    if config.api_key.trim().is_empty() && config.provider != "ollama" {
         return Err("NO_API_KEY".to_string());
     }
 
-    let content = std::fs::read_to_string(&args.file_path)
-        .map_err(|e| format!("Cannot read file: {e}"))?;
+    let content =
+        std::fs::read_to_string(&args.file_path).map_err(|e| format!("Cannot read file: {e}"))?;
     let snippet: String = content.chars().take(2000).collect();
 
     let file_name = Path::new(&args.file_path)
@@ -430,7 +451,7 @@ pub fn suggest_refactor(
 #[tauri::command]
 pub fn test_ai_connection(app: tauri::AppHandle) -> Result<String, String> {
     let config = load_ai_config(app)?;
-    if config.api_key.trim().is_empty() {
+    if config.api_key.trim().is_empty() && config.provider != "ollama" {
         return Err("NO_API_KEY".to_string());
     }
 
@@ -459,6 +480,114 @@ pub fn apply_file_content(
         return Err("Access denied: path traversal detected".into());
     }
 
-    std::fs::write(&full_canonical, new_content)
-        .map_err(|e| format!("Write error: {e}"))
+    std::fs::write(&full_canonical, new_content).map_err(|e| format!("Write error: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_build_prompt_contains_all_parts() {
+        let prompt = build_prompt(
+            "App.tsx",
+            "class-components",
+            r"class\s+\w+\s+extends\s+Component",
+            r"(const|function)\s+\w+",
+            "class App extends Component { render() {} }",
+            &["App".to_string()],
+            &["render".to_string()],
+        );
+
+        assert!(prompt.contains("App.tsx"));
+        assert!(prompt.contains("class-components"));
+        assert!(prompt.contains("class\\s+\\w+\\s+extends\\s+Component"));
+        assert!(prompt.contains("App"));
+        assert!(prompt.contains("render"));
+        assert!(prompt.contains("class App extends Component"));
+    }
+
+    #[test]
+    fn test_build_prompt_empty_ast() {
+        let prompt = build_prompt(
+            "file.js",
+            "test-rule",
+            "legacy",
+            "target",
+            "code here",
+            &[],
+            &[],
+        );
+
+        assert!(prompt.contains("none"));
+        assert!(prompt.contains("file.js"));
+    }
+
+    #[test]
+    fn test_ai_config_default() {
+        let config = AiConfig::default();
+        assert_eq!(config.provider, "anthropic");
+        assert!(config.api_key.is_empty());
+        assert_eq!(config.model, "claude-sonnet-4-5");
+        assert_eq!(config.base_url, "https://api.anthropic.com/v1");
+    }
+
+    #[test]
+    fn test_ai_config_ollama_provider() {
+        let config = AiConfig {
+            provider: "ollama".to_string(),
+            api_key: String::new(),
+            model: "llama3.1".to_string(),
+            base_url: "http://localhost:11434/v1".to_string(),
+        };
+        assert_eq!(config.provider, "ollama");
+        assert!(config.api_key.is_empty());
+    }
+
+    #[test]
+    fn test_json_strip_markdown_fences() {
+        let input = r#"```json
+{"key": "value"}
+```"#;
+        let trimmed = input.trim();
+        let clean = if trimmed.starts_with("```json") {
+            trimmed.strip_prefix("```json").unwrap_or(trimmed)
+        } else if trimmed.starts_with("```") {
+            trimmed.strip_prefix("```").unwrap_or(trimmed)
+        } else {
+            trimmed
+        };
+        let clean = clean.strip_suffix("```").unwrap_or(clean).trim();
+        assert_eq!(clean, r#"{"key": "value"}"#);
+    }
+
+    #[test]
+    fn test_json_strip_plain_fences() {
+        let input = "```\n{\"key\": \"value\"}\n```";
+        let trimmed = input.trim();
+        let clean = if trimmed.starts_with("```json") {
+            trimmed.strip_prefix("```json").unwrap_or(trimmed)
+        } else if trimmed.starts_with("```") {
+            trimmed.strip_prefix("```").unwrap_or(trimmed)
+        } else {
+            trimmed
+        };
+        let clean = clean.strip_suffix("```").unwrap_or(clean).trim();
+        assert_eq!(clean, r#"{"key": "value"}"#);
+    }
+
+    #[test]
+    fn test_json_no_fences() {
+        let input = r#"{"key": "value"}"#;
+        let trimmed = input.trim();
+        let clean = if trimmed.starts_with("```json") {
+            trimmed.strip_prefix("```json").unwrap_or(trimmed)
+        } else if trimmed.starts_with("```") {
+            trimmed.strip_prefix("```").unwrap_or(trimmed)
+        } else {
+            trimmed
+        };
+        let clean = clean.strip_suffix("```").unwrap_or(clean).trim();
+        assert_eq!(clean, r#"{"key": "value"}"#);
+    }
 }

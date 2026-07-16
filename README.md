@@ -1,159 +1,159 @@
-<p align="center">
-  <img src="src-tauri/icons/128x128.png" alt="ShiftGraph Logo" width="128" height="128" />
-</p>
+# ShiftGraph
 
-<h1 align="center">ShiftGraph</h1>
+Migration intelligence platform for tracking legacy-to-modern codebase migrations.
 
-<p align="center">
-  <strong>Legacy Codebase Migration Tracker</strong><br/>
-  A desktop application for tracking and managing legacy-to-modern codebase migrations. Scans local project directories, applies user-defined regex-based migration rules, builds interactive dependency graphs, and optionally uses AI to suggest refactoring changes.
-</p>
+## Overview
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Tauri_2-React_19-TypeScript-blue" alt="Stack" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS_4-Vite_7-indigo" alt="Frontend" />
-  <img src="https://img.shields.io/badge/Rust-backend-orange" alt="Backend" />
-</p>
+ShiftGraph is a desktop application that scans your codebase, identifies legacy patterns (class components, inline styles, deprecated APIs), builds a dependency graph, and provides AI-powered refactoring suggestions to guide your migration journey.
 
-**Stack:** Tauri 2 (Rust backend) + React 19 + TypeScript + Tailwind CSS 4 + Vite 7
+## Features
 
-## Quick Start
+- **Incremental Scanning** — SHA-256 file hashing skips unchanged files on rescan
+- **Real-Time Progress** — Tauri event streaming shows per-file scan progress
+- **Cancellation Support** — Cancel long-running scans at any time
+- **Dependency Graph** — Force-directed SVG graph with pan/zoom/filter
+- **AI Refactoring** — Anthropic, NVIDIA NIM, and Ollama integration
+- **Migration Rules** — Configurable regex-based pattern detection
+- **Reports** — Export Markdown and JSON migration reports
+- **Dark/Light Theme** — Persistent theme preference
+- **Multi-Workspace** — Track multiple project directories
+
+## Screenshots
+
+<!-- Add screenshots here -->
+<!-- ![Dashboard](docs/screenshots/dashboard.png) -->
+<!-- ![File Explorer](docs/screenshots/file-explorer.png) -->
+<!-- ![Dependency Graph](docs/screenshots/dependency-graph.png) -->
+<!-- ![Settings](docs/screenshots/settings.png) -->
+
+## Architecture
+
+```
+src-tauri/           Rust backend (Tauri 2)
+  src/lib.rs         Core scanner, IPC commands, tests
+  src/scan.rs        Incremental scanner, caching, events
+  src/ai_refactor.rs LLM integration (Anthropic/OpenAI/Ollama)
+  src/main.rs        Windows subsystem entry
+
+src/                 React frontend (Vite 7 + TypeScript)
+  src/contexts/      MigrationContext (single state backbone)
+  src/hooks/         useWorkspace, useGraph, useAI
+  src/components/    Dashboard, FileExplorer, DependencyGraph, Settings, Reports
+  src/utils/         tauri detection, graph layout, line diff, formatting
+  src/types.ts       All TypeScript interfaces
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed architecture documentation.
+
+## Installation
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org/) 18+
+- [Rust](https://rustup.rs/) (latest stable)
+- [Tauri CLI](https://v2.tauri.app/start/prerequisites/)
+
+### Development
 
 ```bash
+# Install dependencies
 npm install
+
+# Frontend-only dev (browser mock mode, no Rust needed)
+npm run dev
+
+# Full app dev (Tauri + Rust backend)
 npm run tauri dev
 ```
 
-For a production build:
+### Production Build
 
 ```bash
 npm run tauri build
 ```
 
-## Architecture
+Build outputs:
+- `src-tauri/target/release/bundle/msi/ShiftGraph_1.0.0_x64_en-US.msi`
+- `src-tauri/target/release/bundle/nsis/ShiftGraph_1.0.0_x64-setup.exe`
 
-```
-ShiftGraph/
-├── src/                          # Frontend (React/TS)
-│   ├── main.tsx                  # Entry point
-│   ├── App.tsx                   # Root layout + view router
-│   ├── App.css                   # Global styles
-│   ├── contexts/
-│   │   └── MigrationContext.tsx   # Global state provider (all app state)
-│   ├── components/
-│   │   ├── Sidebar.tsx           # Nav sidebar + workspace status
-│   │   ├── WorkspacesView.tsx    # Workspace picker (dialog or manual path)
-│   │   ├── DashboardView.tsx     # Migration metrics + progress gauge
-│   │   ├── FileExplorerView.tsx  # Tree view + code preview + violations
-│   │   ├── DependencyGraphView.tsx # Interactive SVG force-directed graph
-│   │   ├── RefactorSuggestionPanel.tsx # AI refactor request/display/apply
-│   │   ├── ReportsView.tsx      # Export markdown report + git history
-│   │   ├── SettingsView.tsx     # Rules config + AI provider + theme
-│   │   ├── CommandPalette.tsx   # Ctrl+K global search/navigate
-│   │   └── PageHeader.tsx       # Reusable page header
-│   └── utils/
-│       ├── graphLayout.ts       # Force-directed graph layout (Fruchterman-Reingold)
-│       └── lineDiff.ts          # LCS-based line diff for refactor suggestions
-│
-├── src-tauri/                   # Backend (Rust/Tauri)
-│   ├── src/
-│   │   ├── main.rs              # Windows subsystem entry
-│   │   ├── lib.rs               # Core: scan, deps, git, file I/O
-│   │   └── ai_refactor.rs       # AI refactor engine (Anthropic + OpenAI/NIM)
-│   ├── Cargo.toml
-│   └── tauri.conf.json
-│
-├── sample-legacy-project/       # Demo project for testing scans
-└── package.json
-```
+## AI Provider Setup
 
-## Core Concepts
+ShiftGraph supports three AI providers for refactoring suggestions:
 
-### Migration Rules
+### Anthropic (Claude)
+1. Get an API key from [console.anthropic.com](https://console.anthropic.com/)
+2. In Settings, select "Anthropic" and enter your API key
+3. Default model: `claude-sonnet-4-5`
 
-Each rule defines a **legacy regex pattern** and a **target regex pattern** applied to files with matching extensions. Files are classified as:
+### NVIDIA NIM
+1. Get an API key from [build.nvidia.com](https://build.nvidia.com/)
+2. In Settings, select "NVIDIA NIM" and enter your API key
+3. Default endpoint: `https://integrate.api.nvidia.com/v1`
 
-| Status | Meaning |
-|--------|---------|
-| **Legacy** | Matches legacy pattern only |
-| **In-Progress** | Matches both legacy and target patterns |
-| **Modern** | Matches neither (or only target) |
+### Ollama (Local)
+1. Install [Ollama](https://ollama.ai/) and pull a model: `ollama pull llama3.3`
+2. In Settings, select "Ollama" — no API key needed
+3. Default endpoint: `http://localhost:11434/v1`
 
-Four built-in rules ship by default:
+## Workspace Management
 
-| Rule | Detects |
-|------|---------|
-| `class-components` | React class components → functional |
-| `react-dom-render` | `ReactDOM.render()` → `createRoot()` |
-| `axios-http` | Direct axios imports → centralized HTTP utility |
-| `inline-styles` | JSX `style={{}}` → `className` |
+1. Click "Open Local Folder" or paste a path
+2. ShiftGraph scans the directory using your configured rules
+3. View results in Dashboard, File Explorer, or Dependency Graph
+4. Select files to get AI-powered refactoring suggestions
 
-Custom rules can be added from the Settings view with any regex pair and target file extensions.
+## Scripts
 
-### Dependency Graph
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Frontend-only dev server |
+| `npm run tauri dev` | Full Tauri dev (frontend + Rust) |
+| `npm run tauri build` | Production build |
+| `npm run lint` | TypeScript type check |
+| `npm run format` | Format code with Prettier |
 
-The Rust backend resolves relative imports (`./`, `../`) across scanned files and builds an incoming/outgoing dependency graph. The **priority score** is computed as:
+## Troubleshooting
 
-```
-priority_score = outgoing_deps - incoming_deps
-```
+**Scan is slow on large repositories**
+- ShiftGraph uses incremental scanning — second scan is much faster
+- Unchanged files are skipped via SHA-256 cache
 
-Files that export more than they import score higher — they are better refactoring targets since changing them affects fewer consumers.
+**AI refactoring not working**
+- Check API key in Settings
+- Test connection with "Test Connection" button
+- Ollama: ensure `ollama serve` is running
 
-### AI Refactor Engine
+**Build fails**
+- Ensure Rust toolchain is installed: `rustup update`
+- Ensure Node.js 18+ is installed
+- Try `cargo clean` in `src-tauri/` and rebuild
 
-Configurable providers:
+## FAQ
 
-- **Anthropic Native API** — Claude Sonnet 4.5, Haiku 4.5, Opus 4.5
-- **OpenAI-compatible** — NVIDIA NIM, vLLM, Ollama, or any `/v1/chat/completions` endpoint
+**Q: Does ShiftGraph modify my files?**
+A: Only when you explicitly apply an AI refactoring suggestion. Scanning is read-only.
 
-The AI receives a file snippet, the violated rule, and an AST summary (classes/functions extracted via regex). It returns JSON with `original_snippet`, `suggested_snippet`, and `explanation`. Suggestions include an inline diff viewer, and changes can be applied directly to disk with a confirmation dialog.
+**Q: What file types are supported?**
+A: `.ts`, `.tsx`, `.js`, `.jsx` files matched by your configured migration rules.
 
-## Tauri Commands (Rust → Frontend IPC)
+**Q: Is my code sent to AI providers?**
+A: Only when you request a refactoring suggestion for a specific file. The file content is sent to the configured provider. Scan data stays local.
 
-| Command | Purpose |
-|---------|---------|
-| `scan_project` | Parallel directory walk, classify files, build dependency graph |
-| `read_file_content` | Safe file read with path traversal protection |
-| `get_git_info` | Branch name + last 10 commits |
-| `save_report_to_file` | Write markdown report to disk |
-| `save_scan_history` / `load_scan_history` | Persist progress snapshots in app-data |
-| `suggest_refactor` | Call LLM API for refactor suggestion |
-| `apply_file_content` | Write refactored content to file |
-| `save_ai_config` / `load_ai_config` | Persist AI provider settings |
-| `test_ai_connection` | Ping the configured LLM endpoint |
-| `fetch_available_models` | List models from OpenAI-compatible API |
+## Contributing
 
-## Key Technical Details
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Run `cargo test --lib` and `npm run lint`
+5. Submit a pull request
 
-### Scanning Engine (`lib.rs`)
+## License
 
-- Uses `ignore::WalkBuilder` for parallel directory traversal (respects `.gitignore`)
-- Files read up to 1 MB; non-UTF-8 files skipped
-- Regex compilation happens once, shared across threads via `Arc`
-- Path traversal prevented via `canonicalize()` + `starts_with()` checks
+MIT License
 
-### Graph Layout (`graphLayout.ts`)
+## Acknowledgments
 
-- Pure-TypeScript Fruchterman-Reingold force-directed layout
-- 180 iterations with fixed parameters: repulsion=8000, spring=0.04, damping=0.82
-- No external dependencies
-
-### State Management
-
-All state lives in `MigrationContext` (React Context). No Redux or Zustand. Theme preference is persisted to `localStorage`. AI configuration and scan history are persisted to the Tauri app-data directory as JSON.
-
-### Browser Fallback
-
-Every Tauri command has a mock fallback for browser-based development — mock scan data, mock git info, and mock file contents are returned when `__TAURI_INTERNALS__` is not detected. This allows running the frontend standalone via `npm run dev` for UI development without compiling the Rust backend.
-
-## Security Notes
-
-- API keys are stored unencrypted in the Tauri app-data directory (`ai_config.json`)
-- CSP is disabled (`"csp": null`) in `tauri.conf.json` for development flexibility
-- All file I/O validates paths against canonicalized root to prevent directory traversal attacks
-- The `apply_file_content` command enforces the same canonical path check before writing
-
-## Recommended IDE Setup
-
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+- [Tauri](https://tauri.app/) — Desktop framework
+- [React](https://react.dev/) — UI library
+- [Tailwind CSS](https://tailwindcss.com/) — Styling
+- [Lucide](https://lucide.dev/) — Icons

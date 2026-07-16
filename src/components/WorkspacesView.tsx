@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useMigration } from "../contexts/MigrationContext";
-import { FolderOpen, ArrowRight, RefreshCw, AlertTriangle } from "lucide-react";
+import { FolderOpen, ArrowRight, RefreshCw, AlertTriangle, X } from "lucide-react";
 import { PageHeader } from "./PageHeader";
 
 export const WorkspacesView: React.FC = () => {
@@ -9,10 +9,12 @@ export const WorkspacesView: React.FC = () => {
     projectName,
     selectWorkspace,
     scanWorkspace,
+    cancelScan,
     scanning,
     scanStep,
     error,
     scanResult,
+    scanProgress,
     setCurrentView,
   } = useMigration();
 
@@ -66,9 +68,41 @@ export const WorkspacesView: React.FC = () => {
                   <div className="mt-3 px-3 py-1 bg-slate-900 border border-slate-800 rounded-lg text-xs font-mono text-indigo-400">
                     {scanStep || "Working..."}
                   </div>
+                  {/* Real-time progress */}
+                  {scanProgress && (
+                    <div className="mt-3 text-xs text-slate-500 space-y-1">
+                      <div>Scanned: {scanProgress.filesScanned} / {scanProgress.totalFiles}</div>
+                      {scanProgress.filesCached > 0 && (
+                        <div className="text-emerald-500">Cached: {scanProgress.filesCached} files (skipped)</div>
+                      )}
+                      {scanProgress.filesChanged > 0 && (
+                        <div className="text-amber-500">Changed: {scanProgress.filesChanged} files</div>
+                      )}
+                    </div>
+                  )}
+                  {/* Progress bar */}
+                  <div className="w-64 h-1.5 bg-slate-800 rounded-full mt-4 overflow-hidden">
+                    <div
+                      className="h-full bg-indigo-500 rounded-full transition-all duration-300"
+                      style={{
+                        width: scanProgress
+                          ? `${Math.min(100, Math.round((scanProgress.filesScanned / Math.max(scanProgress.totalFiles, 1)) * 100))}%`
+                          : "60%",
+                      }}
+                    />
+                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      cancelScan();
+                    }}
+                    className="mt-4 px-4 py-1.5 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Cancel Scan
+                  </button>
                   <p className="text-sm text-slate-500 max-w-sm mt-3 leading-relaxed">
-                    Reading directory contents and applying migration rules. This might take a few seconds
-                    for large directories.
+                    Reading directory contents and applying migration rules. Incremental scanning skips unchanged files.
                   </p>
                 </>
               ) : (

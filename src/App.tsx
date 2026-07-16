@@ -1,5 +1,6 @@
 import React from "react";
 import { MigrationProvider, useMigration } from "./contexts/MigrationContext";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Sidebar } from "./components/Sidebar";
 import { WorkspacesView } from "./components/WorkspacesView";
 import { DashboardView } from "./components/DashboardView";
@@ -54,7 +55,9 @@ const AppContent: React.FC = () => {
 export default function App() {
   return (
     <MigrationProvider>
-      <AppContent />
+      <ErrorBoundary>
+        <AppContent />
+      </ErrorBoundary>
     </MigrationProvider>
   );
 }
