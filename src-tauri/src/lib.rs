@@ -47,6 +47,17 @@ fn re_function() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r"\bfunction\s+([a-zA-Z0-9_$]+)\b|\bconst\s+([a-zA-Z0-9_$]+)\s*=\s*(?:\([^)]*\)|[a-zA-Z0-9_$]+)\s*=>").unwrap())
 }
 
+pub(crate) const MAX_PATTERN_LENGTH: usize = 1000;
+
+pub(crate) fn compile_rule_regex(pattern: &str, label: &str) -> Result<Regex, String> {
+    if pattern.len() > MAX_PATTERN_LENGTH {
+        return Err(format!(
+            "{label} regex exceeds the maximum length of {MAX_PATTERN_LENGTH} characters"
+        ));
+    }
+    Regex::new(pattern).map_err(|e| format!("Invalid {label} regex: {e}"))
+}
+
 #[derive(Deserialize, Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 struct ProgressSnapshot {
@@ -226,10 +237,14 @@ fn scan_project(path: String, rules: Vec<MigrationRule>) -> Result<ScanResult, S
     // Compile regexes for performance
     let mut compiled_rules = Vec::new();
     for rule in &rules {
-        let legacy_re = Regex::new(&rule.legacy_pattern)
-            .map_err(|e| format!("Invalid legacy regex for rule '{}': {}", rule.name, e))?;
-        let target_re = Regex::new(&rule.target_pattern)
-            .map_err(|e| format!("Invalid target regex for rule '{}': {}", rule.name, e))?;
+        let legacy_re = compile_rule_regex(
+            &rule.legacy_pattern,
+            &format!("legacy pattern for rule '{}'", rule.name),
+        )?;
+        let target_re = compile_rule_regex(
+            &rule.target_pattern,
+            &format!("target pattern for rule '{}'", rule.name),
+        )?;
         compiled_rules.push((rule.clone(), legacy_re, target_re));
     }
 
@@ -986,6 +1001,24 @@ mod tests {
     fn test_invalid_regex_returns_error() {
         let result = Regex::new(r"[invalid");
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_compile_rule_regex_rejects_oversized_pattern() {
+        let huge = "a".repeat(super::MAX_PATTERN_LENGTH + 1);
+        let result = super::compile_rule_regex(&huge, "legacy pattern for rule 'test'");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("maximum length"));
+    }
+
+    #[test]
+    fn test_compile_rule_regex_accepts_boundary_and_rejects_invalid() {
+        let boundary = "a".repeat(super::MAX_PATTERN_LENGTH);
+        assert!(super::compile_rule_regex(&boundary, "target pattern for rule 'test'").is_ok());
+
+        let err = super::compile_rule_regex(r"[invalid", "target pattern for rule 'test'");
+        assert!(err.is_err());
+        assert!(err.unwrap_err().contains("Invalid target pattern"));
     }
 
     // ── Scan with mock data ─────────────────────────────────────────────────

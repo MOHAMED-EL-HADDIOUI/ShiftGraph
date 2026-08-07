@@ -99,4 +99,5 @@ Event channels emitted by scan.rs: `scan-progress` (file-level), `scan-finished`
 - `sample-legacy-project/` contains test data for scan validation
 - `docs.html` is a standalone static documentation page (not served by Vite)
 - `tauri.conf.json` CSP allows `connect-src` only to `api.anthropic.com`, `api.nvidia.com`, `localhost:11434` — new AI endpoints must be added there
+- Migration rule regexes (user-defined) are compiled **only on the Rust side** with the `regex` crate (linear-time, backtracking-free → ReDoS-resistant by design); the frontend never executes them. Patterns are rejected if they exceed `MAX_PATTERN_LENGTH` (1000 chars) via `compile_rule_regex` (`src-tauri/src/lib.rs`) — keep all rule-pattern validation in that helper
 - ESLint config at `.eslintrc.cjs`, Prettier config at `.prettierrc`

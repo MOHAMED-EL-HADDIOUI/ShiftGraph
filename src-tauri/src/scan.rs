@@ -265,10 +265,14 @@ pub async fn run_scan(
     // Compile regexes
     let mut compiled_rules = Vec::new();
     for rule in &rules {
-        let legacy_re = regex::Regex::new(&rule.legacy_pattern)
-            .map_err(|e| format!("Invalid legacy regex for rule '{}': {e}", rule.name))?;
-        let target_re = regex::Regex::new(&rule.target_pattern)
-            .map_err(|e| format!("Invalid target regex for rule '{}': {e}", rule.name))?;
+        let legacy_re = crate::compile_rule_regex(
+            &rule.legacy_pattern,
+            &format!("legacy pattern for rule '{}'", rule.name),
+        )?;
+        let target_re = crate::compile_rule_regex(
+            &rule.target_pattern,
+            &format!("target pattern for rule '{}'", rule.name),
+        )?;
         compiled_rules.push((rule.clone(), legacy_re, target_re));
     }
 
