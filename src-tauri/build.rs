@@ -1,3 +1,25 @@
 fn main() {
-    tauri_build::build()
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "scan_project",
+            "scan_project_incremental",
+            "cancel_scan",
+            "is_scan_cancelled",
+            "clear_scan_cache",
+            "get_scan_cache_stats",
+            "read_file_content",
+            "get_git_info",
+            "save_report_to_file",
+            "save_scan_history",
+            "load_scan_history",
+            "suggest_refactor",
+            "save_ai_config",
+            "clear_ai_config",
+            "load_ai_config",
+            "test_ai_connection",
+            "apply_file_content",
+            "fetch_available_models",
+        ]),
+    ))
+    .unwrap();
 }

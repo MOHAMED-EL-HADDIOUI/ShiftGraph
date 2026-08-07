@@ -1,11 +1,29 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
+  "description": "Least-privilege capability for the main window",
   "windows": ["main"],
   "permissions": [
-    "core:default",
-    "opener:default",
-    "dialog:default"
+    "core:event:default",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "allow-scan-project",
+    "allow-scan-project-incremental",
+    "allow-cancel-scan",
+    "allow-is-scan-cancelled",
+    "allow-clear-scan-cache",
+    "allow-get-scan-cache-stats",
+    "allow-read-file-content",
+    "allow-get-git-info",
+    "allow-save-report-to-file",
+    "allow-save-scan-history",
+    "allow-load-scan-history",
+    "allow-suggest-refactor",
+    "allow-save-ai-config",
+    "allow-clear-ai-config",
+    "allow-load-ai-config",
+    "allow-test-ai-connection",
+    "allow-apply-file-content",
+    "allow-fetch-available-models"
   ]
 }

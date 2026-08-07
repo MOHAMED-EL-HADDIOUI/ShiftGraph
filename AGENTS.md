@@ -88,7 +88,7 @@ Security: all file I/O uses `canonicalize()` + `starts_with()` to block path tra
 
 ## Rust → Frontend IPC
 
-Commands registered in `lib.rs:run()` invoke_handler. Key ones: `scan_project`, `scan_project_incremental` (event-driven), `cancel_scan`, `is_scan_cancelled`, `clear_scan_cache`, `get_scan_cache_stats`, `read_file_content`, `get_git_info`, `save_report_to_file`, `save_scan_history`, `load_scan_history`, `suggest_refactor`, `apply_file_content`, `save_ai_config`, `clear_ai_config`, `load_ai_config`, `test_ai_connection`, `fetch_available_models`. New Tauri commands must be added to the `invoke_handler` list.
+Commands registered in `lib.rs:run()` invoke_handler. Key ones: `scan_project`, `scan_project_incremental` (event-driven), `cancel_scan`, `is_scan_cancelled`, `clear_scan_cache`, `get_scan_cache_stats`, `read_file_content`, `get_git_info`, `save_report_to_file`, `save_scan_history`, `load_scan_history`, `suggest_refactor`, `apply_file_content`, `save_ai_config`, `clear_ai_config`, `load_ai_config`, `test_ai_connection`, `fetch_available_models`. New Tauri commands must be added in **three** places: the `invoke_handler` list in `lib.rs:run()`, the `AppManifest::commands` list in `src-tauri/build.rs`, and an `allow-<command>` entry in `src-tauri/capabilities/default.json` (app ACL is deny-by-default — unlisted commands are rejected). Only `dialog:allow-open`/`dialog:allow-save` and `core:event:default` (scan-progress events) are granted; the unused `tauri-plugin-opener` was removed.
 
 Event channels emitted by scan.rs: `scan-progress` (file-level), `scan-finished` (final summary). No `scan-error` channel exists.
 
