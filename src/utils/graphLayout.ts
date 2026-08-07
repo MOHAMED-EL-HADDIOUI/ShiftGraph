@@ -34,12 +34,12 @@ export interface GraphData {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const IDEAL_EDGE_LENGTH = 120;     // spring rest length (px)
-const REPULSION_STRENGTH = 8000;   // k² in F-R formula
-const SPRING_STRENGTH = 0.04;      // how hard edges pull
-const DAMPING = 0.82;              // velocity dampening per step
-const MAX_DISPLACEMENT = 30;       // clip per-step movement (cooling)
-const ITERATIONS = 180;            // iterations to run
+export const IDEAL_EDGE_LENGTH = 120; // spring rest length (px)
+export const REPULSION_STRENGTH = 8000; // k² in F-R formula
+export const SPRING_STRENGTH = 0.04; // how hard edges pull
+export const DAMPING = 0.82; // velocity dampening per step
+export const MAX_DISPLACEMENT = 30; // clip per-step movement (cooling)
+export const ITERATIONS = 180; // iterations to run
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -64,7 +64,7 @@ export function runLayout(
   nodes: GraphNode[],
   edges: GraphEdge[],
   width: number,
-  height: number
+  height: number,
 ): GraphNode[] {
   if (nodes.length === 0) return nodes;
 
@@ -160,17 +160,12 @@ export function buildGraph(
   files: ScannedFile[],
   width: number,
   height: number,
-  showAll = false
+  showAll = false,
 ): GraphData {
   // Determine which file paths to include
   const connected = new Set<string>();
   files.forEach((f) => {
-    if (
-      showAll ||
-      f.incomingDeps > 0 ||
-      f.outgoingDeps > 0 ||
-      f.violations.length > 0
-    ) {
+    if (showAll || f.incomingDeps > 0 || f.outgoingDeps > 0 || f.violations.length > 0) {
       connected.add(f.path);
     }
   });

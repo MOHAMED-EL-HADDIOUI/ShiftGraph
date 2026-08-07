@@ -29,7 +29,7 @@ interface Props {
   violationRuleName: string;
   legacyPattern: string;
   targetPattern: string;
-  filePath: string;        // relative path within workspace
+  filePath: string; // relative path within workspace
 }
 
 type PanelState = "idle" | "loading" | "done" | "error";
@@ -54,10 +54,7 @@ const InlineNotice: React.FC<{ type: "warning" | "error"; message: string }> = (
 
 // ─── Diff Viewer ──────────────────────────────────────────────────────────────
 
-const DiffViewer: React.FC<{ original: string; suggested: string }> = ({
-  original,
-  suggested,
-}) => {
+const DiffViewer: React.FC<{ original: string; suggested: string }> = ({ original, suggested }) => {
   const diff = computeLineDiff(original, suggested);
   const stats = diffStats(diff);
 
@@ -67,7 +64,7 @@ const DiffViewer: React.FC<{ original: string; suggested: string }> = ({
       <div className="flex items-center gap-3 bg-slate-900 px-3 py-1.5 border-b border-slate-800">
         <span className="text-emerald-400">+{stats.added}</span>
         <span className="text-rose-400">−{stats.removed}</span>
-        <span className="text-slate-500">{stats.unchanged} unchanged</span>
+        <span className="text-slate-400">{stats.unchanged} unchanged</span>
       </div>
 
       {/* Lines */}
@@ -79,8 +76,8 @@ const DiffViewer: React.FC<{ original: string; suggested: string }> = ({
               line.type === "added"
                 ? "bg-emerald-950/40 text-emerald-300"
                 : line.type === "removed"
-                ? "bg-rose-950/40 text-rose-300 line-through opacity-70"
-                : "text-slate-400"
+                  ? "bg-rose-950/40 text-rose-300 line-through opacity-70"
+                  : "text-slate-400"
             }`}
           >
             <span className="w-5 flex-shrink-0 text-center select-none opacity-40">
@@ -105,8 +102,7 @@ const ConfirmModal: React.FC<{
     <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-sm shadow-2xl">
       <h3 className="text-sm font-bold text-white mb-2">Apply Refactor?</h3>
       <p className="text-xs text-slate-400 mb-5">
-        This will overwrite{" "}
-        <span className="font-mono text-indigo-300">{fileName}</span> on disk.
+        This will overwrite <span className="font-mono text-indigo-300">{fileName}</span> on disk.
         The change cannot be automatically undone (use git to revert).
       </p>
       <div className="flex gap-3 justify-end">
@@ -164,11 +160,10 @@ export const RefactorSuggestionPanel: React.FC<Props> = ({
       // Browser mock
       setSuggestion({
         originalSnippet:
-          'class LegacyComp extends React.Component {\n  render() {\n    return <div>{this.props.title}</div>;\n  }\n}',
+          "class LegacyComp extends React.Component {\n  render() {\n    return <div>{this.props.title}</div>;\n  }\n}",
         suggestedSnippet:
-          'const LegacyComp: React.FC<{ title: string }> = ({ title }) => {\n  return <div>{title}</div>;\n};',
-        explanation:
-          "Converted class component to functional component with typed props.",
+          "const LegacyComp: React.FC<{ title: string }> = ({ title }) => {\n  return <div>{title}</div>;\n};",
+        explanation: "Converted class component to functional component with typed props.",
       });
       setPanelState("done");
       setExpanded(true);

@@ -17,9 +17,7 @@ export interface DiffLine {
 function lcsTable(a: string[], b: string[]): number[][] {
   const m = a.length;
   const n = b.length;
-  const dp: number[][] = Array.from({ length: m + 1 }, () =>
-    new Array(n + 1).fill(0)
-  );
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
   for (let i = 1; i <= m; i++) {
     for (let j = 1; j <= n; j++) {
       if (a[i - 1] === b[j - 1]) {
@@ -42,7 +40,7 @@ function backtrack(
   i: number,
   j: number,
   out: DiffLine[],
-  newLineCounter: { n: number }
+  newLineCounter: { n: number },
 ): void {
   if (i === 0 && j === 0) return;
   if (i > 0 && j > 0 && a[i - 1] === b[j - 1]) {
@@ -82,6 +80,6 @@ export function diffStats(diff: DiffLine[]): { added: number; removed: number; u
       acc[line.type] += 1;
       return acc;
     },
-    { added: 0, removed: 0, unchanged: 0 }
+    { added: 0, removed: 0, unchanged: 0 },
   );
 }

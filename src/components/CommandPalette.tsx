@@ -25,18 +25,14 @@ interface CommandItem {
 }
 
 export const CommandPalette: React.FC = () => {
-  const {
-    setCurrentView,
-    activeWorkspace,
-    scanResult,
-    setSelectedFilePath,
-  } = useMigration();
+  const { setCurrentView, activeWorkspace, scanResult, setSelectedFilePath } = useMigration();
 
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   // Global keyboard shortcut listener (Ctrl+K / Cmd+K / Esc)
   useEffect(() => {
@@ -81,7 +77,9 @@ export const CommandPalette: React.FC = () => {
         subtitle: "View migration metrics and overview",
         category: "Navigation",
         icon: BarChart3,
-        badge: !activeWorkspace ? { text: "Requires Workspace", color: "bg-slate-800 text-slate-500" } : undefined,
+        badge: !activeWorkspace
+          ? { text: "Requires Workspace", color: "bg-slate-800 text-slate-400" }
+          : undefined,
         action: () => {
           if (activeWorkspace) {
             setCurrentView("dashboard");
@@ -95,7 +93,9 @@ export const CommandPalette: React.FC = () => {
         subtitle: "Inspect project files and violations",
         category: "Navigation",
         icon: Files,
-        badge: !activeWorkspace ? { text: "Requires Workspace", color: "bg-slate-800 text-slate-500" } : undefined,
+        badge: !activeWorkspace
+          ? { text: "Requires Workspace", color: "bg-slate-800 text-slate-400" }
+          : undefined,
         action: () => {
           if (activeWorkspace) {
             setCurrentView("explorer");
@@ -109,7 +109,9 @@ export const CommandPalette: React.FC = () => {
         subtitle: "Visualize interactive import relationships",
         category: "Navigation",
         icon: Network,
-        badge: !activeWorkspace ? { text: "Requires Workspace", color: "bg-slate-800 text-slate-500" } : undefined,
+        badge: !activeWorkspace
+          ? { text: "Requires Workspace", color: "bg-slate-800 text-slate-400" }
+          : undefined,
         action: () => {
           if (activeWorkspace) {
             setCurrentView("graph");
@@ -123,7 +125,9 @@ export const CommandPalette: React.FC = () => {
         subtitle: "Export summary reports and commit history",
         category: "Navigation",
         icon: FileSpreadsheet,
-        badge: !activeWorkspace ? { text: "Requires Workspace", color: "bg-slate-800 text-slate-500" } : undefined,
+        badge: !activeWorkspace
+          ? { text: "Requires Workspace", color: "bg-slate-800 text-slate-400" }
+          : undefined,
         action: () => {
           if (activeWorkspace) {
             setCurrentView("reports");
@@ -148,15 +152,22 @@ export const CommandPalette: React.FC = () => {
     if (scanResult?.files) {
       scanResult.files.forEach((file) => {
         let badgeColor = "bg-emerald-950/60 text-emerald-400 border border-emerald-800/40";
-        if (file.status === "Legacy") badgeColor = "bg-rose-950/60 text-rose-400 border border-rose-800/40";
-        if (file.status === "In-Progress") badgeColor = "bg-amber-950/60 text-amber-400 border border-amber-800/40";
+        if (file.status === "Legacy")
+          badgeColor = "bg-rose-950/60 text-rose-400 border border-rose-800/40";
+        if (file.status === "In-Progress")
+          badgeColor = "bg-amber-950/60 text-amber-400 border border-amber-800/40";
 
         items.push({
           id: `file-${file.path}`,
           title: file.name,
           subtitle: file.path,
           category: "Files",
-          icon: file.status === "Legacy" ? AlertCircle : file.status === "In-Progress" ? Clock : CheckCircle2,
+          icon:
+            file.status === "Legacy"
+              ? AlertCircle
+              : file.status === "In-Progress"
+                ? Clock
+                : CheckCircle2,
           badge: { text: file.status, color: badgeColor },
           action: () => {
             setSelectedFilePath(file.path);
@@ -177,7 +188,7 @@ export const CommandPalette: React.FC = () => {
     return commands.filter(
       (cmd) =>
         cmd.title.toLowerCase().includes(q) ||
-        (cmd.subtitle && cmd.subtitle.toLowerCase().includes(q))
+        (cmd.subtitle && cmd.subtitle.toLowerCase().includes(q)),
     );
   }, [commands, query]);
 
@@ -193,12 +204,37 @@ export const CommandPalette: React.FC = () => {
       setSelectedIndex((prev) => (prev + 1) % Math.max(1, filteredCommands.length));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev - 1 + filteredCommands.length) % Math.max(1, filteredCommands.length));
+      setSelectedIndex(
+        (prev) => (prev - 1 + filteredCommands.length) % Math.max(1, filteredCommands.length),
+      );
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (filteredCommands[selectedIndex]) {
         filteredCommands[selectedIndex].action();
       }
+    }
+  };
+
+  // Trap Tab focus inside the dialog (UX-5)
+  const handleDialogKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== "Tab") return;
+    const focusables = Array.from(
+      dialogRef.current?.querySelectorAll<HTMLElement>(
+        'input, button, [tabindex]:not([tabindex="-1"])',
+      ) ?? [],
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    if (e.shiftKey) {
+      if (active === first || !dialogRef.current?.contains(active)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (active === last || !dialogRef.current?.contains(active)) {
+      e.preventDefault();
+      first.focus();
     }
   };
 
@@ -220,6 +256,11 @@ export const CommandPalette: React.FC = () => {
       onClick={() => setIsOpen(false)}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        onKeyDown={handleDialogKeyDown}
         className="w-full max-w-xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[70vh] animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
@@ -232,6 +273,15 @@ export const CommandPalette: React.FC = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="command-palette-listbox"
+            aria-activedescendant={
+              filteredCommands[selectedIndex]
+                ? `cmd-${filteredCommands[selectedIndex].id}`
+                : undefined
+            }
+            aria-label="Search commands and files"
             placeholder="Type a command or search files... (Press Esc to close)"
             className="w-full bg-transparent text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
           />
@@ -241,10 +291,17 @@ export const CommandPalette: React.FC = () => {
         </div>
 
         {/* Results List */}
-        <div ref={listRef} className="flex-1 overflow-y-auto p-2 space-y-1">
+        <div
+          ref={listRef}
+          id="command-palette-listbox"
+          role="listbox"
+          aria-label="Commands and files"
+          className="flex-1 overflow-y-auto p-2 space-y-1"
+        >
           {filteredCommands.length === 0 ? (
-            <div className="text-center py-10 text-slate-500 text-xs">
-              No matching commands or files found for "<span className="text-slate-300">{query}</span>"
+            <div className="text-center py-10 text-slate-400 text-xs" role="status">
+              No matching commands or files found for "
+              <span className="text-slate-300">{query}</span>"
             </div>
           ) : (
             filteredCommands.map((cmd, idx) => {
@@ -254,6 +311,9 @@ export const CommandPalette: React.FC = () => {
               return (
                 <button
                   key={cmd.id}
+                  id={`cmd-${cmd.id}`}
+                  role="option"
+                  aria-selected={isSelected}
                   onClick={cmd.action}
                   onMouseEnter={() => setSelectedIndex(idx)}
                   className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition duration-150 cursor-pointer ${
@@ -276,13 +336,15 @@ export const CommandPalette: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold truncate">{cmd.title}</span>
                         {cmd.badge && (
-                          <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${cmd.badge.color}`}>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${cmd.badge.color}`}
+                          >
                             {cmd.badge.text}
                           </span>
                         )}
                       </div>
                       {cmd.subtitle && (
-                        <p className="text-[10px] text-slate-500 truncate font-mono mt-0.5">
+                        <p className="text-[10px] text-slate-400 truncate font-mono mt-0.5">
                           {cmd.subtitle}
                         </p>
                       )}
@@ -299,10 +361,16 @@ export const CommandPalette: React.FC = () => {
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-2 bg-slate-950/60 border-t border-slate-800/60 flex items-center justify-between text-[10px] text-slate-500">
+        <div className="px-4 py-2 bg-slate-950/60 border-t border-slate-800/60 flex items-center justify-between text-[10px] text-slate-400">
           <div className="flex items-center gap-3">
-            <span><kbd className="font-mono bg-slate-800 px-1 py-0.5 rounded text-slate-400">↑↓</kbd> Navigate</span>
-            <span><kbd className="font-mono bg-slate-800 px-1 py-0.5 rounded text-slate-400">↵</kbd> Select</span>
+            <span>
+              <kbd className="font-mono bg-slate-800 px-1 py-0.5 rounded text-slate-400">↑↓</kbd>{" "}
+              Navigate
+            </span>
+            <span>
+              <kbd className="font-mono bg-slate-800 px-1 py-0.5 rounded text-slate-400">↵</kbd>{" "}
+              Select
+            </span>
           </div>
           <div>ShiftGraph Command Palette</div>
         </div>

@@ -1,6 +1,9 @@
 import { ScannedFile, GitInfo, ProgressSnapshot } from "../types";
 
-export const MOCK_SCANNED_FILES: (Omit<ScannedFile, "incomingDeps" | "outgoingDeps" | "priorityScore" | "incomingList" | "outgoingList">)[] = [
+export const MOCK_SCANNED_FILES: Omit<
+  ScannedFile,
+  "incomingDeps" | "outgoingDeps" | "priorityScore" | "incomingList" | "outgoingList"
+>[] = [
   {
     path: "src/components/LegacyTable.jsx",
     name: "LegacyTable.jsx",
@@ -63,7 +66,10 @@ export const MOCK_CONNECTIONS: Record<string, { outgoing: string[]; incoming: st
   "src/index.js": { outgoing: ["src/App.tsx"], incoming: [] },
   "src/App.tsx": { outgoing: ["src/pages/Dashboard.tsx"], incoming: ["src/index.js"] },
   "src/pages/Dashboard.tsx": { outgoing: ["src/components/Header.tsx"], incoming: ["src/App.tsx"] },
-  "src/components/Header.tsx": { outgoing: [], incoming: ["src/pages/Dashboard.tsx", "src/components/LegacyTable.jsx"] },
+  "src/components/Header.tsx": {
+    outgoing: [],
+    incoming: ["src/pages/Dashboard.tsx", "src/components/LegacyTable.jsx"],
+  },
   "src/components/UserProfile.jsx": { outgoing: ["src/utils/oldHttp.js"], incoming: [] },
   "src/utils/oldHttp.js": { outgoing: [], incoming: ["src/components/UserProfile.jsx"] },
   "src/components/LegacyTable.jsx": { outgoing: ["src/components/Header.tsx"], incoming: [] },
@@ -74,11 +80,36 @@ export const MOCK_GIT_INFO: GitInfo = {
   branch: "main",
   isGitRepo: true,
   commits: [
-    { hash: "a1b2c3d", author: "Dev Lead", date: "2026-06-28T18:30:00Z", message: "refactor(components): migrate Header to TypeScript" },
-    { hash: "e4f5g6h", author: "Sarah Code", date: "2026-06-27T14:20:00Z", message: "feat(auth): add AuthContext provider" },
-    { hash: "i7j8k9l", author: "Dev Lead", date: "2026-06-25T11:15:00Z", message: "chore: update dependencies and build scripts" },
-    { hash: "m0n1o2p", author: "Alex Chen", date: "2026-06-22T09:45:00Z", message: "fix(http): centralize API endpoints" },
-    { hash: "q3r4s5t", author: "Sarah Code", date: "2026-06-20T16:00:00Z", message: "initial commit" },
+    {
+      hash: "a1b2c3d",
+      author: "Dev Lead",
+      date: "2026-06-28T18:30:00Z",
+      message: "refactor(components): migrate Header to TypeScript",
+    },
+    {
+      hash: "e4f5g6h",
+      author: "Sarah Code",
+      date: "2026-06-27T14:20:00Z",
+      message: "feat(auth): add AuthContext provider",
+    },
+    {
+      hash: "i7j8k9l",
+      author: "Dev Lead",
+      date: "2026-06-25T11:15:00Z",
+      message: "chore: update dependencies and build scripts",
+    },
+    {
+      hash: "m0n1o2p",
+      author: "Alex Chen",
+      date: "2026-06-22T09:45:00Z",
+      message: "fix(http): centralize API endpoints",
+    },
+    {
+      hash: "q3r4s5t",
+      author: "Sarah Code",
+      date: "2026-06-20T16:00:00Z",
+      message: "initial commit",
+    },
   ],
 };
 
@@ -100,8 +131,36 @@ export const MOCK_WORKSPACE_PATHS = [
 ];
 
 export const MOCK_PROGRESS_HISTORY: ProgressSnapshot[] = [
-  { timestamp: "Jun 01", totalFiles: 8, modernCount: 1, legacyCount: 5, inProgressCount: 2, percentage: 12 },
-  { timestamp: "Jun 10", totalFiles: 8, modernCount: 2, legacyCount: 4, inProgressCount: 2, percentage: 25 },
-  { timestamp: "Jun 18", totalFiles: 8, modernCount: 3, legacyCount: 3, inProgressCount: 2, percentage: 37 },
-  { timestamp: "Jun 25", totalFiles: 8, modernCount: 4, legacyCount: 2, inProgressCount: 2, percentage: 50 },
+  {
+    timestamp: "Jun 01",
+    totalFiles: 8,
+    modernCount: 1,
+    legacyCount: 5,
+    inProgressCount: 2,
+    percentage: 12,
+  },
+  {
+    timestamp: "Jun 10",
+    totalFiles: 8,
+    modernCount: 2,
+    legacyCount: 4,
+    inProgressCount: 2,
+    percentage: 25,
+  },
+  {
+    timestamp: "Jun 18",
+    totalFiles: 8,
+    modernCount: 3,
+    legacyCount: 3,
+    inProgressCount: 2,
+    percentage: 37,
+  },
+  {
+    timestamp: "Jun 25",
+    totalFiles: 8,
+    modernCount: 4,
+    legacyCount: 2,
+    inProgressCount: 2,
+    percentage: 50,
+  },
 ];

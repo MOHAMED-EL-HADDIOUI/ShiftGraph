@@ -126,13 +126,6 @@ fn compute_file_hash(path: &Path) -> Option<String> {
     Some(format!("{:x}", hasher.finalize()))
 }
 
-#[allow(dead_code)]
-fn compute_content_hash(content: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(content.as_bytes());
-    format!("{:x}", hasher.finalize())
-}
-
 fn get_cache_dir(app: &AppHandle) -> Option<PathBuf> {
     let data_dir = app.path().app_data_dir().ok()?;
     let cache_dir = data_dir.join("scan_cache");
@@ -249,37 +242,6 @@ fn classify_file(
     };
 
     (status, violations)
-}
-
-type FileScanResult = (String, String, u64, String, Vec<String>, Vec<String>);
-
-#[allow(dead_code)]
-fn scan_single_file(
-    file_path: &Path,
-    root: &Path,
-    ext: &str,
-    compiled_rules: &[(MigrationRule, regex::Regex, regex::Regex)],
-) -> Option<FileScanResult> {
-    let mut file = std::fs::File::open(file_path).ok()?;
-    let mut buffer = vec![0u8; 1024 * 1024]; // 1MB max
-    let bytes_read = std::io::Read::read(&mut file, &mut buffer).ok()?;
-    let content = std::str::from_utf8(&buffer[..bytes_read]).ok()?;
-
-    let size = std::fs::metadata(file_path).ok()?.len();
-    let relative_path = file_path.strip_prefix(root).ok()?;
-    let standardized_path = relative_path.to_string_lossy().replace("\\", "/");
-
-    let (status, violations) = classify_file(content, ext, compiled_rules);
-    let raw_imports = extract_imports(content);
-
-    Some((
-        standardized_path.clone(),
-        standardized_path,
-        size,
-        status,
-        violations,
-        raw_imports,
-    ))
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -676,7 +638,7 @@ async fn rebuild_from_cache(
     app: &AppHandle,
     cache: &ScanCache,
     _compiled_rules: &Arc<Vec<(MigrationRule, regex::Regex, regex::Regex)>>,
-    _root: &Arc<PathBuf>,
+    root: &Arc<PathBuf>,
     total_files: usize,
     cancel_token: &AtomicBool,
 ) -> Result<ScanResult, String> {
@@ -687,14 +649,15 @@ async fn rebuild_from_cache(
     let mut total_size = 0u64;
     let mut scanned_count = 0usize;
 
+    // Store raw imports for dependency graph building
+    let mut raw_imports_map: HashMap<String, Vec<String>> = HashMap::new();
+
     for (rel_path, entry) in &cache.entries {
         if cancel_token.load(Ordering::Relaxed) {
             return Err("Scan cancelled".into());
         }
 
         let cached = &entry.cached_result;
-        let incoming = Vec::new();
-        let outgoing = Vec::new();
 
         let name = Path::new(rel_path)
             .file_name()
@@ -709,6 +672,20 @@ async fn rebuild_from_cache(
             _ => modern_count += 1,
         }
 
+        // Read imports from file to rebuild dependency graph
+        let file_path = root.join(rel_path);
+        let imports = if file_path.is_file() {
+            if let Ok(content) = std::fs::read_to_string(&file_path) {
+                extract_imports(&content)
+            } else {
+                Vec::new()
+            }
+        } else {
+            Vec::new()
+        };
+
+        raw_imports_map.insert(rel_path.clone(), imports);
+
         final_files.push(ScannedFile {
             path: rel_path.clone(),
             name,
@@ -718,8 +695,8 @@ async fn rebuild_from_cache(
             incoming_deps: 0,
             outgoing_deps: 0,
             priority_score: 0,
-            incoming_list: incoming,
-            outgoing_list: outgoing,
+            incoming_list: Vec::new(),
+            outgoing_list: Vec::new(),
             ast_summary: AstSummary {
                 classes: cached.ast_summary.classes.clone(),
                 functions: cached.ast_summary.functions.clone(),
@@ -747,7 +724,6 @@ async fn rebuild_from_cache(
     }
 
     // Rebuild dependency graph from cache
-    // For a proper rebuild, we need to re-read imports from files
     let mut incoming_graph: HashMap<String, Vec<String>> = HashMap::new();
     let mut outgoing_graph: HashMap<String, Vec<String>> = HashMap::new();
 
@@ -756,6 +732,27 @@ async fn rebuild_from_cache(
         outgoing_graph.insert(file_path.clone(), Vec::new());
     }
 
+    // Resolve imports and build dependency graph
+    for (file_path, imports) in &raw_imports_map {
+        for import_str in imports {
+            if let Some(resolved_rel) = resolve_import(file_path, import_str, root) {
+                if raw_imports_map.contains_key(&resolved_rel) {
+                    if let Some(outgoing_list) = outgoing_graph.get_mut(file_path) {
+                        if !outgoing_list.contains(&resolved_rel) {
+                            outgoing_list.push(resolved_rel.clone());
+                        }
+                    }
+                    if let Some(incoming_list) = incoming_graph.get_mut(&resolved_rel) {
+                        if !incoming_list.contains(file_path) {
+                            incoming_list.push(file_path.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Update files with dependency information
     for file in &mut final_files {
         let incoming = incoming_graph.get(&file.path).cloned().unwrap_or_default();
         let outgoing = outgoing_graph.get(&file.path).cloned().unwrap_or_default();
@@ -899,20 +896,6 @@ mod tests {
         let (status, violations) = classify_file(code, "tsx", &compiled_rules);
         assert_eq!(status, "In-Progress");
         assert!(violations.contains(&"class-components".to_string()));
-    }
-
-    #[test]
-    fn test_compute_content_hash_deterministic() {
-        let h1 = compute_content_hash("hello world");
-        let h2 = compute_content_hash("hello world");
-        assert_eq!(h1, h2);
-    }
-
-    #[test]
-    fn test_compute_content_hash_different() {
-        let h1 = compute_content_hash("hello");
-        let h2 = compute_content_hash("world");
-        assert_ne!(h1, h2);
     }
 
     #[test]

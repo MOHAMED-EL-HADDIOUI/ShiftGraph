@@ -1,25 +1,39 @@
 import React, { useState, useEffect } from "react";
 import { useMigration } from "../contexts/MigrationContext";
 import { useAI } from "../hooks/useAI";
-import { Sliders, Plus, CheckCircle2, Lock, Sparkles, Loader2, Eye, EyeOff, Sun, Moon, Palette, Server } from "lucide-react";
+import {
+  Sliders,
+  Plus,
+  CheckCircle2,
+  Lock,
+  Sparkles,
+  Loader2,
+  Eye,
+  EyeOff,
+  Sun,
+  Moon,
+  Palette,
+  Server,
+} from "lucide-react";
 import { PageHeader } from "./PageHeader";
 
 export const SettingsView: React.FC = () => {
   const { rules, toggleRule, addRule, theme, toggleTheme } = useMigration();
   const {
-    apiKey,
+    hasAiKey,
     aiProvider,
     aiModel,
     baseUrl,
     aiTestStatus,
     aiTestMessage,
     saveAiConfig,
+    clearAiConfig,
     testAiConnection,
   } = useAI();
 
   // AI config form state
   const [localProvider, setLocalProvider] = useState(aiProvider);
-  const [localApiKey, setLocalApiKey] = useState(apiKey);
+  const [localApiKey, setLocalApiKey] = useState("");
   const [localModel, setLocalModel] = useState(aiModel);
   const [localBaseUrl, setLocalBaseUrl] = useState(baseUrl);
   const [showKey, setShowKey] = useState(false);
@@ -28,10 +42,9 @@ export const SettingsView: React.FC = () => {
   // Sync context → local when context loads
   useEffect(() => {
     setLocalProvider(aiProvider);
-    setLocalApiKey(apiKey);
     setLocalModel(aiModel);
     setLocalBaseUrl(baseUrl);
-  }, [aiProvider, apiKey, aiModel, baseUrl]);
+  }, [aiProvider, aiModel, baseUrl]);
 
   // Default models per provider
   const handleProviderChange = (newProvider: string) => {
@@ -104,7 +117,7 @@ export const SettingsView: React.FC = () => {
           </div>
           <h2 className="text-sm font-bold text-white">Appearance & Theme</h2>
         </div>
-        <p className="text-[11px] text-slate-500 mb-4">
+        <p className="text-[11px] text-slate-400 mb-4">
           Select your preferred application interface color mode.
         </p>
 
@@ -122,7 +135,7 @@ export const SettingsView: React.FC = () => {
               <Moon className="w-5 h-5 text-indigo-400" />
               <div className="text-left">
                 <span className="text-xs font-bold block">Dark Mode</span>
-                <span className="text-[10px] text-slate-500">Default dark slate UI</span>
+                <span className="text-[10px] text-slate-400">Default dark slate UI</span>
               </div>
             </div>
             {theme === "dark" && <CheckCircle2 className="w-4 h-4 text-indigo-400" />}
@@ -141,7 +154,7 @@ export const SettingsView: React.FC = () => {
               <Sun className="w-5 h-5 text-amber-400" />
               <div className="text-left">
                 <span className="text-xs font-bold block">Light Mode</span>
-                <span className="text-[10px] text-slate-500">High contrast light UI</span>
+                <span className="text-[10px] text-slate-400">High contrast light UI</span>
               </div>
             </div>
             {theme === "light" && <CheckCircle2 className="w-4 h-4 text-indigo-400" />}
@@ -171,12 +184,12 @@ export const SettingsView: React.FC = () => {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <h4 className="text-sm font-bold text-slate-200">{rule.name}</h4>
-                      <span className="text-[10px] text-slate-500 font-mono">
+                      <span className="text-[10px] text-slate-400 font-mono">
                         {rule.extensions.join(", ")}
                       </span>
                     </div>
                     <p className="text-xs text-slate-400 leading-normal">{rule.description}</p>
-                    <div className="flex gap-4 mt-2 text-[10px] font-mono text-slate-500 bg-slate-950/50 px-2 py-1.5 rounded border border-slate-900">
+                    <div className="flex gap-4 mt-2 text-[10px] font-mono text-slate-400 bg-slate-950/50 px-2 py-1.5 rounded border border-slate-900">
                       <div>
                         <span className="text-rose-400/80">Legacy:</span> {rule.legacyPattern}
                       </div>
@@ -300,8 +313,9 @@ export const SettingsView: React.FC = () => {
           </div>
           <h2 className="text-sm font-bold text-white">AI Refactoring Engine</h2>
         </div>
-        <p className="text-[11px] text-slate-500 mb-5">
-          Connect your API key to unlock automated AI refactoring suggestions. Supports Anthropic Native API as well as OpenAI API compatible endpoints like NVIDIA NIM, vLLM, and Ollama.
+        <p className="text-[11px] text-slate-400 mb-5">
+          Connect your API key to unlock automated AI refactoring suggestions. Supports Anthropic
+          Native API as well as OpenAI API compatible endpoints like NVIDIA NIM, vLLM, and Ollama.
         </p>
 
         <form onSubmit={handleSaveAi} className="space-y-4">
@@ -333,9 +347,15 @@ export const SettingsView: React.FC = () => {
                   onChange={(e) => setLocalModel(e.target.value)}
                   className="w-full bg-slate-800/60 border border-slate-700/50 rounded-lg py-2 px-3 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                 >
-                  <option value="meta/llama-3.3-70b-instruct">NVIDIA NIM — Llama 3.3 70B Instruct</option>
-                  <option value="nvidia/llama-3.1-nemotron-70b-instruct">NVIDIA NIM — Nemotron 70B Instruct</option>
-                  <option value="mistralai/mistral-large-2411">NVIDIA NIM — Mistral Large 2411</option>
+                  <option value="meta/llama-3.3-70b-instruct">
+                    NVIDIA NIM — Llama 3.3 70B Instruct
+                  </option>
+                  <option value="nvidia/llama-3.1-nemotron-70b-instruct">
+                    NVIDIA NIM — Nemotron 70B Instruct
+                  </option>
+                  <option value="mistralai/mistral-large-2411">
+                    NVIDIA NIM — Mistral Large 2411
+                  </option>
                   <option value="deepseek-ai/deepseek-r1">NVIDIA NIM — DeepSeek R1</option>
                 </select>
               ) : localProvider === "ollama" ? (
@@ -375,13 +395,21 @@ export const SettingsView: React.FC = () => {
                   type={showKey ? "text" : "password"}
                   value={localApiKey}
                   onChange={(e) => setLocalApiKey(e.target.value)}
-                  placeholder={localProvider === "ollama" ? "No key needed for local Ollama" : localProvider === "openai_nvidia" ? "nvapi-…" : "sk-ant-…"}
+                  placeholder={
+                    localProvider === "ollama"
+                      ? "No key needed for local Ollama"
+                      : hasAiKey
+                        ? "Key stored in OS keychain — leave blank to keep"
+                        : localProvider === "openai_nvidia"
+                          ? "nvapi-…"
+                          : "sk-ant-…"
+                  }
                   className="w-full bg-slate-800/60 border border-slate-700/50 rounded-lg py-2 px-3 pr-9 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
                 />
                 <button
                   type="button"
                   onClick={() => setShowKey((v) => !v)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300 transition"
                   aria-label={showKey ? "Hide API key" : "Show API key"}
                 >
                   {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -398,7 +426,13 @@ export const SettingsView: React.FC = () => {
                 type="text"
                 value={localBaseUrl}
                 onChange={(e) => setLocalBaseUrl(e.target.value)}
-                placeholder={localProvider === "ollama" ? "http://localhost:11434/v1" : localProvider === "openai_nvidia" ? "https://integrate.api.nvidia.com/v1" : "https://api.anthropic.com/v1"}
+                placeholder={
+                  localProvider === "ollama"
+                    ? "http://localhost:11434/v1"
+                    : localProvider === "openai_nvidia"
+                      ? "https://integrate.api.nvidia.com/v1"
+                      : "https://api.anthropic.com/v1"
+                }
                 className="w-full bg-slate-800/60 border border-slate-700/50 rounded-lg py-2 px-3 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
               />
             </div>
@@ -411,7 +445,9 @@ export const SettingsView: React.FC = () => {
               className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
             >
               {aiSaveStatus === "saved" ? (
-                <><CheckCircle2 className="w-3.5 h-3.5" /> Saved!</>
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Saved!
+                </>
               ) : (
                 "Save Configuration"
               )}
@@ -424,18 +460,34 @@ export const SettingsView: React.FC = () => {
               className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:bg-slate-700 text-xs transition disabled:opacity-50"
             >
               {aiTestStatus === "testing" ? (
-                <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Testing…</>
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Testing…
+                </>
               ) : (
                 "Test Connection"
               )}
             </button>
+
+            {hasAiKey && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await clearAiConfig();
+                  setLocalApiKey("");
+                }}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-950/40 border border-rose-800/40 text-rose-300 hover:bg-rose-900/40 text-xs transition"
+              >
+                <Lock className="w-3.5 h-3.5" /> Remove Key
+              </button>
+            )}
           </div>
 
           {/* Test result */}
           {aiTestStatus === "ok" && (
             <div className="flex items-center gap-2 text-[11px] text-emerald-400 bg-emerald-950/20 border border-emerald-800/30 rounded-lg p-2.5">
               <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
-              Connection successful — API responded: <span className="font-mono ml-1">{aiTestMessage}</span>
+              Connection successful — API responded:{" "}
+              <span className="font-mono ml-1">{aiTestMessage}</span>
             </div>
           )}
           {aiTestStatus === "error" && (

@@ -28,9 +28,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title, description, chil
           <h2 className="text-xl font-extrabold text-white tracking-tight flex items-center gap-2">
             {title}
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            {description}
-          </p>
+          <p className="text-xs text-slate-400 mt-0.5">{description}</p>
         </div>
       </div>
 

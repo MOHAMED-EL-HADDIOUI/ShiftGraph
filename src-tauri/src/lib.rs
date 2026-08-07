@@ -9,8 +9,43 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use tauri::Manager;
+
+// ─── Cached Regex Patterns ───────────────────────────────────────────────────
+// These are compiled once and reused across all file scans to avoid recompilation overhead.
+
+fn re_block_comment() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?s)/\*.*?\*/").unwrap())
+}
+
+fn re_line_comment() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"//.*").unwrap())
+}
+
+fn re_import_from() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r#"(?s)(?:import|export)\s+[^'"]*?from\s+['"]([^'"]+)['"]"#).unwrap()
+    })
+}
+
+fn re_require() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r#"(?:require|import)\s*\(\s*['"]([^'"]+)['"]\s*\)"#).unwrap())
+}
+
+fn re_class() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"\bclass\s+([a-zA-Z0-9_$]+)").unwrap())
+}
+
+fn re_function() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"\bfunction\s+([a-zA-Z0-9_$]+)\b|\bconst\s+([a-zA-Z0-9_$]+)\s*=\s*(?:\([^)]*\)|[a-zA-Z0-9_$]+)\s*=>").unwrap())
+}
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -71,12 +106,10 @@ struct ScanResult {
 // Strips comments from content
 pub fn strip_comments(content: &str) -> String {
     // Strip block comments /* ... */
-    let re_block = Regex::new(r"(?s)/\*.*?\*/").unwrap();
-    let intermediate = re_block.replace_all(content, "");
+    let intermediate = re_block_comment().replace_all(content, "");
 
     // Strip line comments // ...
-    let re_line = Regex::new(r"//.*").unwrap();
-    re_line.replace_all(&intermediate, "").to_string()
+    re_line_comment().replace_all(&intermediate, "").to_string()
 }
 
 // Extracts relative JS/TS imports and require strings
@@ -84,13 +117,7 @@ pub fn extract_imports(content: &str) -> Vec<String> {
     let mut imports = Vec::new();
     let stripped = strip_comments(content);
 
-    // Pattern matches: import ... from "path" or export ... from "path" supporting multiline (?s)
-    let import_from_re =
-        Regex::new(r#"(?s)(?:import|export)\s+[^'"]*?from\s+['"]([^'"]+)['"]"#).unwrap();
-    // Pattern matches: require("path") or import("path")
-    let require_re = Regex::new(r#"(?:require|import)\s*\(\s*['"]([^'"]+)['"]\s*\)"#).unwrap();
-
-    for cap in import_from_re.captures_iter(&stripped) {
+    for cap in re_import_from().captures_iter(&stripped) {
         if let Some(m) = cap.get(1) {
             let path_str = m.as_str().to_string();
             if path_str.starts_with('.') {
@@ -99,7 +126,7 @@ pub fn extract_imports(content: &str) -> Vec<String> {
         }
     }
 
-    for cap in require_re.captures_iter(&stripped) {
+    for cap in re_require().captures_iter(&stripped) {
         if let Some(m) = cap.get(1) {
             let path_str = m.as_str().to_string();
             if path_str.starts_with('.') {
@@ -118,16 +145,14 @@ pub fn extract_ast_summary(content: &str) -> AstSummary {
     let mut functions = Vec::new();
 
     // Match classes: class ClassName
-    let class_re = Regex::new(r"\bclass\s+([a-zA-Z0-9_$]+)").unwrap();
-    for cap in class_re.captures_iter(&stripped) {
+    for cap in re_class().captures_iter(&stripped) {
         if let Some(m) = cap.get(1) {
             classes.push(m.as_str().to_string());
         }
     }
 
     // Match functions: function funcName(...) or const funcName = (...) =>
-    let func_re = Regex::new(r"\bfunction\s+([a-zA-Z0-9_$]+)\b|\bconst\s+([a-zA-Z0-9_$]+)\s*=\s*(?:\([^)]*\)|[a-zA-Z0-9_$]+)\s*=>").unwrap();
-    for cap in func_re.captures_iter(&stripped) {
+    for cap in re_function().captures_iter(&stripped) {
         if let Some(m) = cap.get(1).or_else(|| cap.get(2)) {
             let name = m.as_str().to_string();
             if !functions.contains(&name) {
@@ -436,6 +461,16 @@ fn read_file_content(base_path: String, relative_path: String) -> Result<String,
         return Err("Not a file".into());
     }
 
+    // Check file size limit (10MB) to prevent memory exhaustion
+    const MAX_FILE_SIZE: u64 = 10 * 1024 * 1024;
+    let metadata = std::fs::metadata(&full_canonical).map_err(|e| e.to_string())?;
+    if metadata.len() > MAX_FILE_SIZE {
+        return Err(format!(
+            "File too large ({}MB). Maximum allowed size is 10MB.",
+            metadata.len() / (1024 * 1024)
+        ));
+    }
+
     let mut file = File::open(full_canonical).map_err(|e| e.to_string())?;
     let mut content = String::new();
     file.read_to_string(&mut content)
@@ -615,6 +650,7 @@ pub fn run() {
             load_scan_history,
             ai_refactor::suggest_refactor,
             ai_refactor::save_ai_config,
+            ai_refactor::clear_ai_config,
             ai_refactor::load_ai_config,
             ai_refactor::test_ai_connection,
             ai_refactor::apply_file_content,

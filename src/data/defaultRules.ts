@@ -4,7 +4,8 @@ export const DEFAULT_RULES: MigrationRule[] = [
   {
     id: "class-components",
     name: "React Class Components",
-    description: "Detects legacy class components and encourages refactoring to functional components.",
+    description:
+      "Detects legacy class components and encourages refactoring to functional components.",
     legacyPattern: "class\\s+\\w+\\s+extends\\s+(React\\.)?Component",
     targetPattern: "(const|function)\\s+\\w+\\s*(\\(|:\\s*(React\\.)?FC)",
     extensions: [".jsx", ".tsx", ".js", ".ts"],
@@ -31,7 +32,8 @@ export const DEFAULT_RULES: MigrationRule[] = [
   {
     id: "inline-styles",
     name: "CSS Inline Styles",
-    description: "Warns on inline JSX style props; suggests moving styling to Tailwind CSS or CSS Modules.",
+    description:
+      "Warns on inline JSX style props; suggests moving styling to Tailwind CSS or CSS Modules.",
     legacyPattern: "style\\s*=\\s*\\{\\{\\s*[a-zA-Z]+",
     targetPattern: "className\\s*=\\s*['\"]",
     extensions: [".jsx", ".tsx"],

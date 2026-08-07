@@ -70,13 +70,19 @@ export const WorkspacesView: React.FC = () => {
                   </div>
                   {/* Real-time progress */}
                   {scanProgress && (
-                    <div className="mt-3 text-xs text-slate-500 space-y-1">
-                      <div>Scanned: {scanProgress.filesScanned} / {scanProgress.totalFiles}</div>
+                    <div className="mt-3 text-xs text-slate-400 space-y-1">
+                      <div>
+                        Scanned: {scanProgress.filesScanned} / {scanProgress.totalFiles}
+                      </div>
                       {scanProgress.filesCached > 0 && (
-                        <div className="text-emerald-500">Cached: {scanProgress.filesCached} files (skipped)</div>
+                        <div className="text-emerald-500">
+                          Cached: {scanProgress.filesCached} files (skipped)
+                        </div>
                       )}
                       {scanProgress.filesChanged > 0 && (
-                        <div className="text-amber-500">Changed: {scanProgress.filesChanged} files</div>
+                        <div className="text-amber-500">
+                          Changed: {scanProgress.filesChanged} files
+                        </div>
                       )}
                     </div>
                   )}
@@ -101,8 +107,9 @@ export const WorkspacesView: React.FC = () => {
                     <X className="w-3.5 h-3.5" />
                     Cancel Scan
                   </button>
-                  <p className="text-sm text-slate-500 max-w-sm mt-3 leading-relaxed">
-                    Reading directory contents and applying migration rules. Incremental scanning skips unchanged files.
+                  <p className="text-sm text-slate-400 max-w-sm mt-3 leading-relaxed">
+                    Reading directory contents and applying migration rules. Incremental scanning
+                    skips unchanged files.
                   </p>
                 </>
               ) : (
@@ -110,9 +117,9 @@ export const WorkspacesView: React.FC = () => {
                   <h3 className="text-lg font-semibold text-slate-200 group-hover:text-white transition-all duration-200">
                     Open Local Folder
                   </h3>
-                  <p className="text-sm text-slate-500 max-w-sm mt-2 leading-relaxed">
-                    Click here to choose a local project. ShiftGraph will automatically traverse all folders
-                    and respect your `.gitignore`.
+                  <p className="text-sm text-slate-400 max-w-sm mt-2 leading-relaxed">
+                    Click here to choose a local project. ShiftGraph will automatically traverse all
+                    folders and respect your `.gitignore`.
                   </p>
                 </>
               )}
@@ -125,7 +132,10 @@ export const WorkspacesView: React.FC = () => {
             className="glass-panel border border-slate-800/80 rounded-xl p-5 flex flex-col sm:flex-row gap-3 items-center"
           >
             <div className="flex-1 w-full">
-              <label htmlFor="manual-path" className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">
+              <label
+                htmlFor="manual-path"
+                className="block text-xs font-semibold text-slate-400 uppercase mb-1.5"
+              >
                 Paste Folder Path
               </label>
               <input
@@ -171,12 +181,16 @@ export const WorkspacesView: React.FC = () => {
               {activeWorkspace && scanResult ? (
                 <div className="space-y-5">
                   <div>
-                    <div className="text-[10px] font-semibold text-slate-500 uppercase">Project Name</div>
+                    <div className="text-[10px] font-semibold text-slate-400 uppercase">
+                      Project Name
+                    </div>
                     <div className="text-lg font-bold text-white mt-0.5">{projectName}</div>
                   </div>
 
                   <div>
-                    <div className="text-[10px] font-semibold text-slate-500 uppercase">Directory Path</div>
+                    <div className="text-[10px] font-semibold text-slate-400 uppercase">
+                      Directory Path
+                    </div>
                     <div className="text-xs text-slate-400 bg-slate-950/40 border border-slate-900 px-2 py-1.5 rounded mt-1 font-mono break-all leading-normal select-text">
                       {activeWorkspace}
                     </div>
@@ -184,27 +198,43 @@ export const WorkspacesView: React.FC = () => {
 
                   <div className="border-t border-slate-800/50 pt-4 grid grid-cols-2 gap-4">
                     <div>
-                      <div className="text-[10px] font-semibold text-slate-500 uppercase">Total Files</div>
-                      <div className="text-xl font-bold text-slate-200 mt-0.5">{scanResult.totalFiles}</div>
+                      <div className="text-[10px] font-semibold text-slate-400 uppercase">
+                        Total Files
+                      </div>
+                      <div className="text-xl font-bold text-slate-200 mt-0.5">
+                        {scanResult.totalFiles}
+                      </div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-semibold text-slate-500 uppercase">Modern Files</div>
-                      <div className="text-xl font-bold text-emerald-400 mt-0.5">{scanResult.modernCount}</div>
+                      <div className="text-[10px] font-semibold text-slate-400 uppercase">
+                        Modern Files
+                      </div>
+                      <div className="text-xl font-bold text-emerald-400 mt-0.5">
+                        {scanResult.modernCount}
+                      </div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-semibold text-slate-500 uppercase">In-Progress</div>
-                      <div className="text-xl font-bold text-amber-400 mt-0.5">{scanResult.inProgressCount}</div>
+                      <div className="text-[10px] font-semibold text-slate-400 uppercase">
+                        In-Progress
+                      </div>
+                      <div className="text-xl font-bold text-amber-400 mt-0.5">
+                        {scanResult.inProgressCount}
+                      </div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-semibold text-slate-500 uppercase">Legacy Files</div>
-                      <div className="text-xl font-bold text-rose-400 mt-0.5">{scanResult.legacyCount}</div>
+                      <div className="text-[10px] font-semibold text-slate-400 uppercase">
+                        Legacy Files
+                      </div>
+                      <div className="text-xl font-bold text-rose-400 mt-0.5">
+                        {scanResult.legacyCount}
+                      </div>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="text-center py-10">
                   <FolderOpen className="w-12 h-12 text-slate-700 mx-auto mb-3" />
-                  <p className="text-sm text-slate-500">No project folder scanned yet.</p>
+                  <p className="text-sm text-slate-400">No project folder scanned yet.</p>
                 </div>
               )}
             </div>

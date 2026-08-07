@@ -1,10 +1,29 @@
 import React, { useState } from "react";
 import { useMigration } from "../contexts/MigrationContext";
-import { GitBranch, GitCommit as GitCommitIcon, Download, TrendingUp, HelpCircle, CheckCircle, RefreshCw, Calendar, User, FileJson } from "lucide-react";
+import {
+  GitBranch,
+  GitCommit as GitCommitIcon,
+  Download,
+  TrendingUp,
+  HelpCircle,
+  CheckCircle,
+  RefreshCw,
+  Calendar,
+  User,
+  FileJson,
+} from "lucide-react";
 import { PageHeader } from "./PageHeader";
 
 export const ReportsView: React.FC = () => {
-  const { gitInfo, gitLoading, progressHistory, exportReport, scanResult, projectName, activeWorkspace } = useMigration();
+  const {
+    gitInfo,
+    gitLoading,
+    progressHistory,
+    exportReport,
+    scanResult,
+    projectName,
+    activeWorkspace,
+  } = useMigration();
   const [exporting, setExporting] = useState(false);
   const [exportFormat, setExportFormat] = useState<"md" | "json">("md");
   const [exportedSuccess, setExportedSuccess] = useState(false);
@@ -37,15 +56,17 @@ export const ReportsView: React.FC = () => {
   const padding = 30;
 
   const points = progressHistory.map((snapshot, idx) => {
-    const x = padding + (idx / Math.max(progressHistory.length - 1, 1)) * (chartWidth - padding * 2);
+    const x =
+      padding + (idx / Math.max(progressHistory.length - 1, 1)) * (chartWidth - padding * 2);
     const y = chartHeight - padding - (snapshot.percentage / 100) * (chartHeight - padding * 2);
     return { x, y, ...snapshot };
   });
 
-  const pathD = points.reduce((acc, pt, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`, '');
-  const areaD = points.length > 0
-    ? `${pathD} L ${points[points.length - 1].x} ${chartHeight - padding} L ${points[0].x} ${chartHeight - padding} Z`
-    : '';
+  const pathD = points.reduce((acc, pt, i) => `${acc} ${i === 0 ? "M" : "L"} ${pt.x} ${pt.y}`, "");
+  const areaD =
+    points.length > 0
+      ? `${pathD} L ${points[points.length - 1].x} ${chartHeight - padding} L ${points[0].x} ${chartHeight - padding} Z`
+      : "";
 
   return (
     <div className="flex-1 p-8 overflow-y-auto bg-slate-900/10 space-y-8 select-none">
@@ -95,18 +116,22 @@ export const ReportsView: React.FC = () => {
                 <TrendingUp className="w-4 h-4 text-indigo-400" />
                 Migration Trend Over Time
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-400 mt-0.5">
                 Historical percentage of modernized files across recent scans
               </p>
             </div>
             <span className="text-xs font-bold text-indigo-400 bg-indigo-500/10 px-2.5 py-1 rounded-full border border-indigo-500/20">
-              Current: {Math.round((scanResult.modernCount / Math.max(scanResult.totalFiles, 1)) * 100)}%
+              Current:{" "}
+              {Math.round((scanResult.modernCount / Math.max(scanResult.totalFiles, 1)) * 100)}%
             </span>
           </div>
 
           {/* SVG Line Chart */}
           <div className="w-full overflow-x-auto py-2">
-            <svg className="w-full h-44 overflow-visible" viewBox={`0 0 ${chartWidth} ${chartHeight}`}>
+            <svg
+              className="w-full h-44 overflow-visible"
+              viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+            >
               {/* Grid lines */}
               {[0, 25, 50, 75, 100].map((val) => {
                 const y = chartHeight - padding - (val / 100) * (chartHeight - padding * 2);
@@ -120,7 +145,12 @@ export const ReportsView: React.FC = () => {
                       className="stroke-slate-800/60"
                       strokeDasharray="3 3"
                     />
-                    <text x={padding - 8} y={y + 3} className="text-[9px] fill-slate-600 font-mono" textAnchor="end">
+                    <text
+                      x={padding - 8}
+                      y={y + 3}
+                      className="text-[9px] fill-slate-600 font-mono"
+                      textAnchor="end"
+                    >
                       {val}%
                     </text>
                   </g>
@@ -139,13 +169,32 @@ export const ReportsView: React.FC = () => {
               {areaD && <path d={areaD} fill="url(#chartGrad)" />}
 
               {/* Trend line */}
-              {pathD && <path d={pathD} fill="none" stroke="#6366f1" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+              {pathD && (
+                <path
+                  d={pathD}
+                  fill="none"
+                  stroke="#6366f1"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              )}
 
               {/* Data Dots & Tooltip highlights */}
               {points.map((pt, i) => (
                 <g key={i} className="group cursor-pointer">
-                  <circle cx={pt.x} cy={pt.y} r="4" className="fill-indigo-500 stroke-slate-950 stroke-2 group-hover:r-6 transition-all" />
-                  <text x={pt.x} y={chartHeight - 8} className="text-[9px] fill-slate-500 font-mono" textAnchor="middle">
+                  <circle
+                    cx={pt.x}
+                    cy={pt.y}
+                    r="4"
+                    className="fill-indigo-500 stroke-slate-950 stroke-2 group-hover:r-6 transition-all"
+                  />
+                  <text
+                    x={pt.x}
+                    y={chartHeight - 8}
+                    className="text-[9px] fill-slate-500 font-mono"
+                    textAnchor="middle"
+                  >
                     {pt.timestamp}
                   </text>
                   <title>{`${pt.timestamp}: ${pt.percentage}% modernized (${pt.modernCount}/${pt.totalFiles} files)`}</title>
@@ -158,12 +207,12 @@ export const ReportsView: React.FC = () => {
         {/* Workspace & Git Overview Panel */}
         <div className="glass-panel border border-slate-800/80 rounded-2xl p-6 flex flex-col justify-between">
           <div>
-            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">
+            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">
               Git Workspace Info
             </h3>
 
             {gitLoading ? (
-              <div className="py-8 text-center text-slate-500 flex items-center justify-center gap-2 text-xs">
+              <div className="py-8 text-center text-slate-400 flex items-center justify-center gap-2 text-xs">
                 <RefreshCw className="w-4 h-4 animate-spin text-indigo-400" />
                 Reading git repository...
               </div>
@@ -174,19 +223,31 @@ export const ReportsView: React.FC = () => {
                     <GitBranch className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <span className="text-[10px] text-slate-500 font-bold uppercase block">Active Branch</span>
-                    <span className="text-sm font-bold text-white font-mono truncate block">{gitInfo.branch}</span>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase block">
+                      Active Branch
+                    </span>
+                    <span className="text-sm font-bold text-white font-mono truncate block">
+                      {gitInfo.branch}
+                    </span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-center">
                   <div className="p-2.5 bg-slate-950/30 border border-slate-800/50 rounded-lg">
-                    <span className="text-[10px] text-slate-500 font-bold uppercase block">Tracked Commits</span>
-                    <span className="text-lg font-bold text-slate-200 mt-0.5 block">{gitInfo.commits.length}</span>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase block">
+                      Tracked Commits
+                    </span>
+                    <span className="text-lg font-bold text-slate-200 mt-0.5 block">
+                      {gitInfo.commits.length}
+                    </span>
                   </div>
                   <div className="p-2.5 bg-slate-950/30 border border-slate-800/50 rounded-lg">
-                    <span className="text-[10px] text-slate-500 font-bold uppercase block">Status</span>
-                    <span className="text-xs font-bold text-emerald-400 mt-1 block">Clean Tracking</span>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase block">
+                      Status
+                    </span>
+                    <span className="text-xs font-bold text-emerald-400 mt-1 block">
+                      Clean Tracking
+                    </span>
                   </div>
                 </div>
               </div>
@@ -194,14 +255,15 @@ export const ReportsView: React.FC = () => {
               <div className="p-4 bg-slate-950/30 border border-slate-800/50 rounded-xl text-center">
                 <GitCommitIcon className="w-8 h-8 text-slate-700 mx-auto mb-2" />
                 <p className="text-xs font-semibold text-slate-400">Not a Git Repository</p>
-                <p className="text-[10px] text-slate-500 mt-1 leading-normal">
-                  Standard file migration scanning is active, but no local `.git` commit history was detected in this folder.
+                <p className="text-[10px] text-slate-400 mt-1 leading-normal">
+                  Standard file migration scanning is active, but no local `.git` commit history was
+                  detected in this folder.
                 </p>
               </div>
             )}
           </div>
 
-          <div className="mt-6 pt-4 border-t border-slate-800/60 text-[11px] text-slate-500 flex items-center justify-between">
+          <div className="mt-6 pt-4 border-t border-slate-800/60 text-[11px] text-slate-400 flex items-center justify-between">
             <span>Scan Engine v2.0</span>
             <span className="font-mono text-indigo-400/80">{projectName}</span>
           </div>
@@ -218,20 +280,25 @@ export const ReportsView: React.FC = () => {
         {gitInfo && gitInfo.commits.length > 0 ? (
           <div className="divide-y divide-slate-800/60">
             {gitInfo.commits.map((commit) => (
-              <div key={commit.hash} className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div
+                key={commit.hash}
+                className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
                 <div className="flex items-start gap-3 min-w-0">
                   <span className="font-mono text-xs text-indigo-400 bg-indigo-500/10 px-2 py-1 rounded border border-indigo-500/20 flex-shrink-0 mt-0.5">
                     {commit.hash}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-200 truncate">{commit.message}</p>
-                    <div className="flex items-center gap-4 mt-1 text-[10px] text-slate-500">
+                    <p className="text-xs font-semibold text-slate-200 truncate">
+                      {commit.message}
+                    </p>
+                    <div className="flex items-center gap-4 mt-1 text-[10px] text-slate-400">
                       <span className="flex items-center gap-1">
-                        <User className="w-3 h-3 text-slate-600" />
+                        <User className="w-3 h-3 text-slate-500" />
                         {commit.author}
                       </span>
                       <span className="flex items-center gap-1 font-mono">
-                        <Calendar className="w-3 h-3 text-slate-600" />
+                        <Calendar className="w-3 h-3 text-slate-500" />
                         {commit.date.split("T")[0]}
                       </span>
                     </div>
@@ -241,7 +308,7 @@ export const ReportsView: React.FC = () => {
             ))}
           </div>
         ) : (
-          <div className="text-center py-8 text-xs text-slate-500">
+          <div className="text-center py-8 text-xs text-slate-400">
             No git commit records available to display.
           </div>
         )}

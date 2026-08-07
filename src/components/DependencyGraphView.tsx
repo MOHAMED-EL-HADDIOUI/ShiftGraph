@@ -1,10 +1,4 @@
-import React, {
-  useRef,
-  useEffect,
-  useState,
-  useCallback,
-  useMemo,
-} from "react";
+import React, { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import { useGraph } from "../hooks/useGraph";
 import { buildGraph, GraphNode, GraphEdge } from "../utils/graphLayout";
 import { PageHeader } from "./PageHeader";
@@ -22,9 +16,9 @@ import {
 // ─── Colour palette (matches status badges across the app) ────────────────────
 
 const STATUS_COLOR: Record<string, { fill: string; stroke: string; text: string }> = {
-  Legacy:       { fill: "#7f1d1d", stroke: "#ef4444", text: "#fca5a5" },
-  "In-Progress":{ fill: "#1c1917", stroke: "#f59e0b", text: "#fcd34d" },
-  Modern:       { fill: "#052e16", stroke: "#22c55e", text: "#86efac" },
+  Legacy: { fill: "#7f1d1d", stroke: "#ef4444", text: "#fca5a5" },
+  "In-Progress": { fill: "#1c1917", stroke: "#f59e0b", text: "#fcd34d" },
+  Modern: { fill: "#052e16", stroke: "#22c55e", text: "#86efac" },
 };
 
 const NODE_RADIUS = 22;
@@ -46,13 +40,7 @@ interface TooltipProps {
   outgoingCount: number;
 }
 
-const NodeTooltip: React.FC<TooltipProps> = ({
-  node,
-  x,
-  y,
-  incomingCount,
-  outgoingCount,
-}) => {
+const NodeTooltip: React.FC<TooltipProps> = ({ node, x, y, incomingCount, outgoingCount }) => {
   const colors = STATUS_COLOR[node.status] ?? STATUS_COLOR.Modern;
   return (
     <div
@@ -60,11 +48,15 @@ const NodeTooltip: React.FC<TooltipProps> = ({
       style={{ left: x + 14, top: y - 10 }}
     >
       <p className="text-xs font-bold text-white truncate mb-1">{node.label}</p>
-      <p className="text-[10px] text-slate-500 truncate mb-2 font-mono">{node.id}</p>
+      <p className="text-[10px] text-slate-400 truncate mb-2 font-mono">{node.id}</p>
       <div className="flex items-center gap-1.5 mb-2">
         <span
           className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
-          style={{ background: colors.fill, color: colors.text, border: `1px solid ${colors.stroke}` }}
+          style={{
+            background: colors.fill,
+            color: colors.text,
+            border: `1px solid ${colors.stroke}`,
+          }}
         >
           {node.status}
         </span>
@@ -86,20 +78,11 @@ const NodeTooltip: React.FC<TooltipProps> = ({
 
 const Legend: React.FC = () => (
   <div className="absolute bottom-4 left-4 bg-slate-900/90 border border-slate-800 rounded-xl p-3 backdrop-blur-sm flex flex-col gap-1.5">
-    <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-      Status
-    </p>
+    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Status</p>
     {Object.entries(STATUS_COLOR).map(([status, colors]) => (
       <div key={status} className="flex items-center gap-2">
         <svg width="12" height="12">
-          <circle
-            cx="6"
-            cy="6"
-            r="5"
-            fill={colors.fill}
-            stroke={colors.stroke}
-            strokeWidth="1.5"
-          />
+          <circle cx="6" cy="6" r="5" fill={colors.fill} stroke={colors.stroke} strokeWidth="1.5" />
         </svg>
         <span className="text-[10px] text-slate-300">{status}</span>
       </div>
@@ -155,7 +138,7 @@ const Controls: React.FC<ControlsProps> = ({
       >
         <ZoomIn className="w-3.5 h-3.5" />
       </button>
-      <span className="text-[9px] font-mono text-slate-500">{Math.round(zoom * 100)}%</span>
+      <span className="text-[9px] font-mono text-slate-400">{Math.round(zoom * 100)}%</span>
       <button
         onClick={onZoomOut}
         className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition"
@@ -184,8 +167,8 @@ const Controls: React.FC<ControlsProps> = ({
     {/* Filter */}
     <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 backdrop-blur-sm flex flex-col gap-2">
       <div className="flex items-center gap-1.5">
-        <Filter className="w-3 h-3 text-slate-500" />
-        <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Filter</span>
+        <Filter className="w-3 h-3 text-slate-400" />
+        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Filter</span>
       </div>
       <select
         value={filterStatus}
@@ -211,13 +194,13 @@ const Controls: React.FC<ControlsProps> = ({
     {/* Stats */}
     <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 backdrop-blur-sm">
       <div className="flex items-center gap-1.5 mb-1.5">
-        <Layers className="w-3 h-3 text-slate-500" />
-        <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Graph</span>
+        <Layers className="w-3 h-3 text-slate-400" />
+        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Graph</span>
       </div>
       <div className="grid grid-cols-2 gap-x-2 text-[10px]">
-        <span className="text-slate-500">Nodes</span>
+        <span className="text-slate-400">Nodes</span>
         <span className="text-white font-semibold">{nodeCount}</span>
-        <span className="text-slate-500">Edges</span>
+        <span className="text-slate-400">Edges</span>
         <span className="text-indigo-400 font-semibold">{edgeCount}</span>
       </div>
     </div>
@@ -235,7 +218,7 @@ const EmptyState: React.FC<{ hasWorkspace: boolean }> = ({ hasWorkspace }) => (
       <h3 className="text-sm font-bold text-white mb-2">
         {hasWorkspace ? "No dependencies found" : "No workspace loaded"}
       </h3>
-      <p className="text-[11px] text-slate-500 leading-relaxed">
+      <p className="text-[11px] text-slate-400 leading-relaxed">
         {hasWorkspace
           ? "Enable 'Show isolated nodes' to see all files, or toggle import detection rules in Settings."
           : "Select a workspace from the Workspaces view and run a scan first."}
@@ -247,8 +230,7 @@ const EmptyState: React.FC<{ hasWorkspace: boolean }> = ({ hasWorkspace }) => (
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export const DependencyGraphView: React.FC = () => {
-  const { scanResult, activeWorkspace, setCurrentView, setSelectedFilePath } =
-    useGraph();
+  const { scanResult, activeWorkspace, setCurrentView, setSelectedFilePath } = useGraph();
 
   const svgRef = useRef<SVGSVGElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -305,58 +287,52 @@ export const DependencyGraphView: React.FC = () => {
 
   // ── Derived: apply status filter ─────────────────────────────────────────
 
-  const { visibleNodes, visibleEdges, nodeMap, incomingMap, outgoingMap } =
-    useMemo(() => {
-      if (!graphData) {
-        return {
-          visibleNodes: [],
-          visibleEdges: [],
-          nodeMap: new Map<string, GraphNode>(),
-          incomingMap: new Map<string, number>(),
-          outgoingMap: new Map<string, number>(),
-        };
-      }
+  const { visibleNodes, visibleEdges, nodeMap, incomingMap, outgoingMap } = useMemo(() => {
+    if (!graphData) {
+      return {
+        visibleNodes: [],
+        visibleEdges: [],
+        nodeMap: new Map<string, GraphNode>(),
+        incomingMap: new Map<string, number>(),
+        outgoingMap: new Map<string, number>(),
+      };
+    }
 
-      const keepIds = new Set(
-        filterStatus === "all"
-          ? graphData.nodes.map((n) => n.id)
-          : graphData.nodes
-              .filter((n) => n.status === filterStatus)
-              .map((n) => n.id)
-      );
+    const keepIds = new Set(
+      filterStatus === "all"
+        ? graphData.nodes.map((n) => n.id)
+        : graphData.nodes.filter((n) => n.status === filterStatus).map((n) => n.id),
+    );
 
-      const visibleNodes = graphData.nodes.filter((n) => keepIds.has(n.id));
-      const visibleEdges = graphData.edges.filter(
-        (e) => keepIds.has(e.source) && keepIds.has(e.target)
-      );
+    const visibleNodes = graphData.nodes.filter((n) => keepIds.has(n.id));
+    const visibleEdges = graphData.edges.filter(
+      (e) => keepIds.has(e.source) && keepIds.has(e.target),
+    );
 
-      const nodeMap = new Map(visibleNodes.map((n) => [n.id, n]));
+    const nodeMap = new Map(visibleNodes.map((n) => [n.id, n]));
 
-      // Build in/out degree maps
-      const incomingMap = new Map<string, number>();
-      const outgoingMap = new Map<string, number>();
-      visibleNodes.forEach((n) => {
-        incomingMap.set(n.id, 0);
-        outgoingMap.set(n.id, 0);
-      });
-      visibleEdges.forEach((e) => {
-        outgoingMap.set(e.source, (outgoingMap.get(e.source) ?? 0) + 1);
-        incomingMap.set(e.target, (incomingMap.get(e.target) ?? 0) + 1);
-      });
+    // Build in/out degree maps
+    const incomingMap = new Map<string, number>();
+    const outgoingMap = new Map<string, number>();
+    visibleNodes.forEach((n) => {
+      incomingMap.set(n.id, 0);
+      outgoingMap.set(n.id, 0);
+    });
+    visibleEdges.forEach((e) => {
+      outgoingMap.set(e.source, (outgoingMap.get(e.source) ?? 0) + 1);
+      incomingMap.set(e.target, (incomingMap.get(e.target) ?? 0) + 1);
+    });
 
-      return { visibleNodes, visibleEdges, nodeMap, incomingMap, outgoingMap };
-    }, [graphData, filterStatus]);
+    return { visibleNodes, visibleEdges, nodeMap, incomingMap, outgoingMap };
+  }, [graphData, filterStatus]);
 
   // ── Pan / Zoom handlers ──────────────────────────────────────────────────
 
-  const handleWheel = useCallback(
-    (e: React.WheelEvent) => {
-      e.preventDefault();
-      const delta = e.deltaY > 0 ? 0.9 : 1.1;
-      setZoom((z) => Math.min(3, Math.max(0.2, z * delta)));
-    },
-    []
-  );
+  const handleWheel = useCallback((e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    setZoom((z) => Math.min(3, Math.max(0.2, z * delta)));
+  }, []);
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -366,7 +342,7 @@ export const DependencyGraphView: React.FC = () => {
         panOrigin.current = { ...pan };
       }
     },
-    [pan]
+    [pan],
   );
 
   const handleMouseMove = useCallback(
@@ -378,7 +354,7 @@ export const DependencyGraphView: React.FC = () => {
         });
       }
     },
-    [isPanning]
+    [isPanning],
   );
 
   const handleMouseUp = useCallback(() => setIsPanning(false), []);
@@ -395,7 +371,7 @@ export const DependencyGraphView: React.FC = () => {
       setSelectedFilePath(nodeId);
       setCurrentView("explorer");
     },
-    [setCurrentView, setSelectedFilePath]
+    [setCurrentView, setSelectedFilePath],
   );
 
   // ── Edge arrow path ───────────────────────────────────────────────────────
@@ -495,14 +471,15 @@ export const DependencyGraphView: React.FC = () => {
 
               {/* All content in the pan+zoom group */}
               <g transform={`translate(${pan.x},${pan.y}) scale(${zoom})`}>
-
                 {/* Edges */}
                 {visibleEdges.map((edge, i) => {
                   const path = edgePath(edge);
                   if (!path) return null;
                   const isHighlighted =
-                    hoveredNode === edge.source || hoveredNode === edge.target ||
-                    selectedNode === edge.source || selectedNode === edge.target;
+                    hoveredNode === edge.source ||
+                    hoveredNode === edge.target ||
+                    selectedNode === edge.source ||
+                    selectedNode === edge.target;
                   return (
                     <path
                       key={i}
@@ -540,15 +517,9 @@ export const DependencyGraphView: React.FC = () => {
                         setHoveredNode(node.id);
                         setTooltipPos({ x: e.clientX, y: e.clientY });
                       }}
-                      onMouseMove={(e) =>
-                        setTooltipPos({ x: e.clientX, y: e.clientY })
-                      }
+                      onMouseMove={(e) => setTooltipPos({ x: e.clientX, y: e.clientY })}
                       onMouseLeave={() => setHoveredNode(null)}
-                      onClick={() =>
-                        setSelectedNode((prev) =>
-                          prev === node.id ? null : node.id
-                        )
-                      }
+                      onClick={() => setSelectedNode((prev) => (prev === node.id ? null : node.id))}
                       onDoubleClick={() => openInExplorer(node.id)}
                     >
                       {/* Glow ring for selected */}
@@ -615,12 +586,14 @@ export const DependencyGraphView: React.FC = () => {
                   </div>
                   <button
                     onClick={() => setSelectedNode(null)}
-                    className="text-slate-500 hover:text-white text-xs ml-2 flex-shrink-0"
+                    className="text-slate-400 hover:text-white text-xs ml-2 flex-shrink-0"
                   >
                     ✕
                   </button>
                 </div>
-                <p className="text-[9px] font-mono text-slate-500 truncate mb-3">{selectedInfo.id}</p>
+                <p className="text-[9px] font-mono text-slate-400 truncate mb-3">
+                  {selectedInfo.id}
+                </p>
                 <div className="grid grid-cols-2 gap-1.5 text-[10px] mb-3">
                   <span className="text-slate-400">Status</span>
                   <span
@@ -654,7 +627,7 @@ export const DependencyGraphView: React.FC = () => {
             <Legend />
 
             {/* Hint */}
-            <div className="absolute top-4 left-4 text-[9px] text-slate-600 bg-slate-950/70 rounded-lg px-2 py-1 border border-slate-900">
+            <div className="absolute top-4 left-4 text-[9px] text-slate-500 bg-slate-950/70 rounded-lg px-2 py-1 border border-slate-900">
               Scroll to zoom · Drag to pan · Click node to inspect · Double-click to open
             </div>
           </>

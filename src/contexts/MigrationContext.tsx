@@ -2,7 +2,14 @@ import React, { createContext, useContext, useState, useEffect, useRef } from "r
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { MigrationRule, ScanResult, GitInfo, ProgressSnapshot, ViewName, ScannedFile } from "../types";
+import {
+  MigrationRule,
+  ScanResult,
+  GitInfo,
+  ProgressSnapshot,
+  ViewName,
+  ScannedFile,
+} from "../types";
 import { DEFAULT_RULES } from "../data/defaultRules";
 import {
   MOCK_SCANNED_FILES,
@@ -29,7 +36,12 @@ interface MigrationContextType {
   gitInfo: GitInfo | null;
   gitLoading: boolean;
   progressHistory: ProgressSnapshot[];
-  scanProgress: { filesScanned: number; totalFiles: number; filesCached: number; filesChanged: number } | null;
+  scanProgress: {
+    filesScanned: number;
+    totalFiles: number;
+    filesCached: number;
+    filesChanged: number;
+  } | null;
   setCurrentView: (view: ViewName) => void;
   selectWorkspace: () => Promise<void>;
   scanWorkspace: (path: string) => Promise<void>;
@@ -41,12 +53,14 @@ interface MigrationContextType {
   fetchGitInfo: (path: string) => Promise<void>;
   exportReport: (format?: "md" | "json") => Promise<void>;
   apiKey: string;
+  hasAiKey: boolean;
   aiProvider: string;
   aiModel: string;
   baseUrl: string;
   aiTestStatus: "idle" | "testing" | "ok" | "error";
   aiTestMessage: string;
   saveAiConfig: (provider: string, key: string, model: string, baseUrl: string) => Promise<void>;
+  clearAiConfig: () => Promise<void>;
   testAiConnection: () => Promise<void>;
   fetchAvailableModels: () => Promise<string[]>;
   theme: "dark" | "light";
@@ -72,6 +86,7 @@ export const MigrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [gitLoading, setGitLoading] = useState(false);
   const [progressHistory, setProgressHistory] = useState<ProgressSnapshot[]>(MOCK_PROGRESS_HISTORY);
   const [apiKey, setApiKey] = useState("");
+  const [hasAiKey, setHasAiKey] = useState(false);
   const [aiProvider, setAiProvider] = useState("anthropic");
   const [aiModel, setAiModel] = useState("claude-sonnet-4-5");
   const [baseUrl, setBaseUrl] = useState("https://api.anthropic.com/v1");
@@ -80,7 +95,12 @@ export const MigrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     return (localStorage.getItem("shiftgraph_theme") as "dark" | "light") || "dark";
   });
-  const [scanProgress, setScanProgress] = useState<{ filesScanned: number; totalFiles: number; filesCached: number; filesChanged: number } | null>(null);
+  const [scanProgress, setScanProgress] = useState<{
+    filesScanned: number;
+    totalFiles: number;
+    filesCached: number;
+    filesChanged: number;
+  } | null>(null);
   const unlistenRef = useRef<(() => void) | null>(null);
 
   const toggleTheme = () => {
@@ -94,12 +114,20 @@ export const MigrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Load AI config and persistent scan history on mount
   useEffect(() => {
     if (isTauri()) {
-      invoke<{ provider?: string; apiKey?: string; model?: string; baseUrl?: string }>("load_ai_config")
+      invoke<{ provider?: string; hasApiKey?: boolean; model?: string; baseUrl?: string }>(
+        "load_ai_config",
+      )
         .then((cfg) => {
           setAiProvider(cfg.provider ?? "anthropic");
-          setApiKey(cfg.apiKey ?? "");
+          setApiKey("");
+          setHasAiKey(cfg.hasApiKey ?? false);
           setAiModel(cfg.model ?? "claude-sonnet-4-5");
-          setBaseUrl(cfg.baseUrl ?? (cfg.provider === "openai_nvidia" ? "https://integrate.api.nvidia.com/v1" : "https://api.anthropic.com/v1"));
+          setBaseUrl(
+            cfg.baseUrl ??
+              (cfg.provider === "openai_nvidia"
+                ? "https://integrate.api.nvidia.com/v1"
+                : "https://api.anthropic.com/v1"),
+          );
         })
         .catch(console.error);
 
@@ -118,25 +146,33 @@ export const MigrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         unlistenRef.current();
       }
 
-      const unlistenProgress = await listen<{ phase: string; message: string; filesScanned: number; totalFiles: number; filesCached: number; filesChanged: number }>(
-        "scan-progress",
-        (event) => {
-          setScanStep(event.payload.message);
-          setScanProgress({
-            filesScanned: event.payload.filesScanned,
-            totalFiles: event.payload.totalFiles,
-            filesCached: event.payload.filesCached,
-            filesChanged: event.payload.filesChanged,
-          });
-        }
-      );
+      const unlistenProgress = await listen<{
+        phase: string;
+        message: string;
+        filesScanned: number;
+        totalFiles: number;
+        filesCached: number;
+        filesChanged: number;
+      }>("scan-progress", (event) => {
+        setScanStep(event.payload.message);
+        setScanProgress({
+          filesScanned: event.payload.filesScanned,
+          totalFiles: event.payload.totalFiles,
+          filesCached: event.payload.filesCached,
+          filesChanged: event.payload.filesChanged,
+        });
+      });
 
-      const unlistenFinished = await listen<{ totalFiles: number; legacyCount: number; inProgressCount: number; modernCount: number; totalSize: number; cacheEntries: number }>(
-        "scan-finished",
-        () => {
-          setScanProgress(null);
-        }
-      );
+      const unlistenFinished = await listen<{
+        totalFiles: number;
+        legacyCount: number;
+        inProgressCount: number;
+        modernCount: number;
+        totalSize: number;
+        cacheEntries: number;
+      }>("scan-finished", () => {
+        setScanProgress(null);
+      });
 
       unlistenRef.current = () => {
         unlistenProgress();
@@ -182,7 +218,8 @@ export const MigrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setError(`Failed to select directory: ${message}`);
       }
     } else {
-      const randomPath = MOCK_WORKSPACE_PATHS[Math.floor(Math.random() * MOCK_WORKSPACE_PATHS.length)];
+      const randomPath =
+        MOCK_WORKSPACE_PATHS[Math.floor(Math.random() * MOCK_WORKSPACE_PATHS.length)];
       setActiveWorkspace(randomPath);
       const parts = randomPath.split("/");
       setProjectName(parts[parts.length - 1]);
@@ -203,7 +240,10 @@ export const MigrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     if (isTauri()) {
       try {
-        const result = await invoke<ScanResult>("scan_project_incremental", { workspace: path, rules: activeRules });
+        const result = await invoke<ScanResult>("scan_project_incremental", {
+          workspace: path,
+          rules: activeRules,
+        });
 
         setScanStep("Finalizing dashboard metrics...");
         setScanResult(result);
@@ -313,7 +353,9 @@ export const MigrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     } else {
       await new Promise((resolve) => setTimeout(resolve, 400));
-      setSelectedFileContent(MOCK_FILE_CONTENTS[filePath] || `// Content for mock file: ${filePath}`);
+      setSelectedFileContent(
+        MOCK_FILE_CONTENTS[filePath] || `// Content for mock file: ${filePath}`,
+      );
       setSelectedFileLoading(false);
     }
   };
@@ -350,10 +392,15 @@ export const MigrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const exportReport = async (format: "md" | "json" = "md") => {
     if (!scanResult) return;
     const now = new Date().toLocaleString();
-    const progressPercent = scanResult.totalFiles > 0 ? Math.round((scanResult.modernCount / scanResult.totalFiles) * 100) : 0;
+    const progressPercent =
+      scanResult.totalFiles > 0
+        ? Math.round((scanResult.modernCount / scanResult.totalFiles) * 100)
+        : 0;
 
     const remainingLegacy = scanResult.files.filter((f) => f.status !== "Modern");
-    const topRecommendations = [...remainingLegacy].sort((a, b) => b.priorityScore - a.priorityScore).slice(0, 5);
+    const topRecommendations = [...remainingLegacy]
+      .sort((a, b) => b.priorityScore - a.priorityScore)
+      .slice(0, 5);
 
     let content: string;
     let ext: string;
@@ -443,10 +490,19 @@ export const MigrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const saveAiConfig = async (provider: string, key: string, model: string, url: string) => {
     setAiProvider(provider);
     setApiKey(key);
+    setHasAiKey(key.trim().length > 0);
     setAiModel(model);
     setBaseUrl(url);
     if (isTauri()) {
       await invoke("save_ai_config", { config: { provider, apiKey: key, model, baseUrl: url } });
+    }
+  };
+
+  const clearAiConfig = async () => {
+    setApiKey("");
+    setHasAiKey(false);
+    if (isTauri()) {
+      await invoke("clear_ai_config");
     }
   };
 
@@ -472,7 +528,19 @@ export const MigrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const fetchAvailableModels = async (): Promise<string[]> => {
     if (!isTauri()) {
-      return ["meta/llama-3.3-70b-instruct", "nvidia/llama-3.1-nemotron-70b-instruct", "deepseek-ai/deepseek-r1"];
+      if (aiProvider === "openai_nvidia") {
+        return [
+          "meta/llama-3.3-70b-instruct",
+          "nvidia/llama-3.1-nemotron-70b-instruct",
+          "deepseek-ai/deepseek-r1",
+          "nvidia/llama-3.3-nemotron-super-49b",
+          "mistralai/mistral-7b-instruct-v0.3",
+        ];
+      }
+      if (aiProvider === "ollama") {
+        return ["llama3.1", "llama3.2", "mistral", "deepseek-coder-v2", "nomic-embed-text"];
+      }
+      return ["claude-sonnet-4-5", "claude-opus-4-1", "claude-3-7-sonnet", "claude-3-5-haiku"];
     }
     return await invoke<string[]>("fetch_available_models");
   };
@@ -528,12 +596,14 @@ export const MigrationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         fetchGitInfo,
         exportReport,
         apiKey,
+        hasAiKey,
         aiProvider,
         aiModel,
         baseUrl,
         aiTestStatus,
         aiTestMessage,
         saveAiConfig,
+        clearAiConfig,
         testAiConnection,
         fetchAvailableModels,
         theme,

@@ -11,24 +11,31 @@ Desktop app for tracking legacy-to-modern codebase migrations. Tauri 2 (Rust bac
 | Frontend-only dev (browser mock mode) | `npm run dev` |
 | Full app dev (Tauri + Rust backend) | `npm run tauri dev` |
 | Production build | `npm run tauri build` |
+| Frontend build | `npm run build` (runs `tsc && vite build`) |
 | Type check (frontend) | `npm run lint` (runs `tsc --noEmit`) |
-| Format code | `npm run format` |
+| ESLint | `npm run lint:eslint` (runs ESLint on `src/`) |
+| Format code | `npm run format` (Prettier, `src/` only) |
 | Check formatting | `npm run format:check` |
+| Frontend unit tests | `npm test` (Vitest, run once) / `npm run test:watch` |
 | Rust unit tests | `cargo test --lib` (from `src-tauri/`) |
 | Rust lints | `cargo clippy --lib` (from `src-tauri/`) |
 
-TypeScript strict mode on (`tsconfig.json`): `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`.
+Notes:
+- `npm run lint` runs **only** `tsc --noEmit`; ESLint is available separately as `npm run lint:eslint` (`.eslintrc.cjs`, `@typescript-eslint` + `react-hooks` plugins).
+- `npm run build` is a typecheck gate: `tsc && vite build`.
+- TypeScript strict mode on (`tsconfig.json`): `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`.
+- CI: `.github/workflows/ci.yml` runs frontend (tsc, ESLint, Prettier, Vitest, build) and Rust (rustfmt, clippy `-D warnings`, tests, check) gates.
 
 ## Two Processes
 
-- **Frontend** (`src/`): Vite dev server on port 1420, strict port — fails if unavailable.
-- **Backend** (`src-tauri/`): Rust binary via Tauri CLI. Commands registered in `src-tauri/src/lib.rs:run()`.
+- **Frontend** (`src/`): Vite dev server on port 1420, strict port (`vite.config.ts`) — fails if unavailable; HMR on 1421 when `TAURI_DEV_HOST` set.
+- **Backend** (`src-tauri/`): Rust binary via Tauri CLI. Commands registered in `src-tauri/src/lib.rs:run()`. `main.rs` is Windows-subsystem entry (no console window in release).
 
-`npm run tauri dev` starts both. `npm run dev` starts frontend only with mock data.
+`npm run tauri dev` starts both (beforeDevCommand = `npm run dev`). `npm run dev` starts frontend only with mock data.
 
 ## Browser Mock Mode
 
-Every Tauri command has a mock fallback when `window.__TAURI_INTERNALS__` is absent. The mock detection lives in `src/utils/tauri.ts` (`isTauri()`). This allows UI development without the Rust toolchain — `npm run dev` returns mock scan data, git info, and file contents.
+Every Tauri command has a mock fallback when `window.__TAURI_INTERNALS__` is absent. Detection lives in `src/utils/tauri.ts` (`isTauri()`). `npm run dev` returns mock scan data, git info, and file contents via `src/data/mockData.ts` — no Rust toolchain needed.
 
 ## File Structure
 
@@ -44,7 +51,7 @@ src/
     defaultRules.ts           — Default migration rules (class components, ReactDOM.render, axios, inline styles)
     mockData.ts               — Mock files, connections, git info, file contents for browser dev
   contexts/
-    MigrationContext.tsx       — Single React Context (state backbone, ~500 lines, event-driven scanning)
+    MigrationContext.tsx      — Single React Context (state backbone, ~555 lines, event-driven scanning)
   hooks/
     useWorkspace.ts           — Workspace selection, scanning, error state
     useGraph.ts               — Scan results, file navigation
@@ -60,28 +67,30 @@ src/
     CommandPalette.tsx         — Keyboard shortcut command palette
     WorkspacesView.tsx         — Workspace selection screen with real-time progress
     PageHeader.tsx             — Reusable page header component
+    Skeleton.tsx               — Loading placeholder
+    ErrorBoundary.tsx          — Root error boundary
 ```
 
 ## State Management
 
-All state in `src/contexts/MigrationContext.tsx` — single React Context, no Redux/Zustand. Theme persists to `localStorage`. AI config and scan history persist to Tauri app-data directory as JSON.
+All state in `src/contexts/MigrationContext.tsx` — single React Context, no Redux/Zustand. Theme persists to `localStorage`. AI config and scan history persist to Tauri app-data directory as JSON (`save_scan_history` / `load_scan_history`).
 
 Types extracted to `src/types.ts`. Mock data extracted to `src/data/mockData.ts`. Default rules in `src/data/defaultRules.ts`.
 
 ## Rust Backend
 
-- `src-tauri/src/lib.rs` — Core: parallel scan (`ignore::WalkBuilder`), dependency graph, git info, file I/O. **41 unit tests** covering comment stripping, import extraction, AST summary, import resolution, priority scoring, status classification, file filtering, violation detection, path traversal security.
-- `src-tauri/src/scan.rs` — Incremental scanner: file hashing (SHA-256), scan cache (JSON in app-data), cancellation tokens (`AtomicBool`), concurrent worker pool (`tokio::sync::Semaphore`), real-time Tauri event emission (`scan-progress`, `scan-finished`, `scan-error`). **29 unit tests** covering cache operations, file classification, hash computation, serialization.
-- `src-tauri/src/ai_refactor.rs` — LLM integration (Anthropic + OpenAI-compatible + Ollama endpoints)
-- `src-tauri/src/main.rs` — Windows subsystem entry (no console window)
+- `src-tauri/src/lib.rs` — Core: parallel scan entry (`ignore::WalkBuilder`), dependency graph, git info, file I/O. **44 unit tests** covering comment stripping, import extraction, AST summary, import resolution, priority scoring, status classification, file filtering, violation detection, path traversal security.
+- `src-tauri/src/scan.rs` — Incremental scanner: file hashing (SHA-256), scan cache (JSON in app-data), cancellation tokens (`AtomicBool`), concurrent worker pool (`tokio::sync::Semaphore`), real-time event emission. **17 unit tests** covering cache operations, file classification, hash computation, serialization.
+- `src-tauri/src/ai_refactor.rs` — LLM integration (Anthropic + OpenAI-compatible + Ollama endpoints). API key stored in the OS keychain via `keyring` (never in JSON/JS); async `reqwest` with retry/backoff and a 2-slot concurrency semaphore; path-traversal checks on reads/writes; 10 MB write cap and 2000-char prompt snippet cap. **Tests: prompt building, config defaults/normalization, fence stripping, constants** (count varies).
+- `src-tauri/src/main.rs` — Windows subsystem entry (no console window in release).
 
-Security: all file I/O uses `canonicalize()` + `starts_with()` to block path traversal. Files read up to 1 MB, non-UTF-8 skipped.
+Security: all file I/O uses `canonicalize()` + `starts_with()` to block path traversal. `read_file_content` caps at 10 MB; scan reads files in 1 MB chunks and skips non-UTF-8 content. The AI API key never leaves the Rust process — `load_ai_config` returns only `hasApiKey`, and `save_ai_config` stores the secret via the OS keychain.
 
 ## Rust → Frontend IPC
 
-Commands registered in `lib.rs:run()`. Key ones: `scan_project`, `scan_project_incremental` (event-driven), `cancel_scan`, `is_scan_cancelled`, `clear_scan_cache`, `get_scan_cache_stats`, `read_file_content`, `get_git_info`, `suggest_refactor`, `apply_file_content`, `save_ai_config`, `load_ai_config`, `test_ai_connection`, `fetch_available_models`. New Tauri commands must be added to the `invoke_handler` list.
+Commands registered in `lib.rs:run()` invoke_handler. Key ones: `scan_project`, `scan_project_incremental` (event-driven), `cancel_scan`, `is_scan_cancelled`, `clear_scan_cache`, `get_scan_cache_stats`, `read_file_content`, `get_git_info`, `save_report_to_file`, `save_scan_history`, `load_scan_history`, `suggest_refactor`, `apply_file_content`, `save_ai_config`, `clear_ai_config`, `load_ai_config`, `test_ai_connection`, `fetch_available_models`. New Tauri commands must be added to the `invoke_handler` list.
 
-Event channels: `scan-progress` (file-level granularity), `scan-finished` (final summary), `scan-error`.
+Event channels emitted by scan.rs: `scan-progress` (file-level), `scan-finished` (final summary). No `scan-error` channel exists.
 
 ## Key Conventions
 
@@ -89,4 +98,5 @@ Event channels: `scan-progress` (file-level granularity), `scan-finished` (final
 - File paths in scan results use forward slashes (backslashes standardized on Windows)
 - `sample-legacy-project/` contains test data for scan validation
 - `docs.html` is a standalone static documentation page (not served by Vite)
+- `tauri.conf.json` CSP allows `connect-src` only to `api.anthropic.com`, `api.nvidia.com`, `localhost:11434` — new AI endpoints must be added there
 - ESLint config at `.eslintrc.cjs`, Prettier config at `.prettierrc`

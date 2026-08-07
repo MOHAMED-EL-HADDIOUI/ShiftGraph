@@ -33,9 +33,11 @@ const AppContent: React.FC = () => {
   };
 
   return (
-    <div className={`flex h-screen w-screen overflow-hidden font-sans antialiased transition-colors duration-200 ${
-      theme === "light" ? "bg-slate-100 text-slate-900" : "bg-slate-950 text-slate-100"
-    }`}>
+    <div
+      className={`flex h-screen w-screen overflow-hidden font-sans antialiased transition-colors duration-200 ${
+        theme === "light" ? "bg-slate-100 text-slate-900" : "bg-slate-950 text-slate-100"
+      }`}
+    >
       {/* Global Command Palette Modal */}
       <CommandPalette />
 
@@ -43,9 +45,11 @@ const AppContent: React.FC = () => {
       <Sidebar />
 
       {/* Main Panel Content */}
-      <main className={`flex-1 flex flex-col min-w-0 overflow-hidden ${
-        theme === "light" ? "bg-slate-200/40" : "bg-slate-900/20"
-      }`}>
+      <main
+        className={`flex-1 flex flex-col min-w-0 overflow-hidden ${
+          theme === "light" ? "bg-slate-200/40" : "bg-slate-900/20"
+        }`}
+      >
         {renderView()}
       </main>
     </div>
