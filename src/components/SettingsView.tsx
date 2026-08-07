@@ -38,6 +38,7 @@ export const SettingsView: React.FC = () => {
   const [localBaseUrl, setLocalBaseUrl] = useState(baseUrl);
   const [showKey, setShowKey] = useState(false);
   const [aiSaveStatus, setAiSaveStatus] = useState<"idle" | "saved">("idle");
+  const [aiSaveError, setAiSaveError] = useState("");
 
   // Sync context → local when context loads
   useEffect(() => {
@@ -63,9 +64,14 @@ export const SettingsView: React.FC = () => {
 
   const handleSaveAi = async (e: React.FormEvent) => {
     e.preventDefault();
-    await saveAiConfig(localProvider, localApiKey.trim(), localModel, localBaseUrl.trim());
-    setAiSaveStatus("saved");
-    setTimeout(() => setAiSaveStatus("idle"), 3000);
+    setAiSaveError("");
+    try {
+      await saveAiConfig(localProvider, localApiKey.trim(), localModel, localBaseUrl.trim());
+      setAiSaveStatus("saved");
+      setTimeout(() => setAiSaveStatus("idle"), 3000);
+    } catch (err: unknown) {
+      setAiSaveError(String(err));
+    }
   };
 
   // Add rule form state
@@ -481,6 +487,13 @@ export const SettingsView: React.FC = () => {
               </button>
             )}
           </div>
+
+          {aiSaveError && (
+            <div className="flex items-center gap-2 text-[11px] text-rose-400 bg-rose-950/20 border border-rose-800/30 rounded-lg p-2.5">
+              <span className="flex-shrink-0">✕</span>
+              Save failed: {aiSaveError}
+            </div>
+          )}
 
           {/* Test result */}
           {aiTestStatus === "ok" && (

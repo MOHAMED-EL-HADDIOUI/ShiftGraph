@@ -39,6 +39,9 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
   rust:
     name: Rust (clippy + tests)
     runs-on: ubuntu-latest
@@ -68,4 +71,10 @@ jobs:
 
       - name: Compile check (full binary)
         run: cargo check
+        working-directory: src-tauri
+
+      - name: Audit Rust dependencies
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
         working-directory: src-tauri

@@ -1208,7 +1208,7 @@ mod tests {
         assert!(result.is_err());
         let err = result.unwrap_err();
         assert!(
-            err.contains("path traversal") || err.contains("Cannot canonicalize"),
+            err.contains("path traversal") || err.contains("invalid relative path"),
             "Unexpected error: {err}"
         );
 
